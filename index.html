@@ -1065,7 +1065,22 @@ function chatNearBottom(box) {
 function chatScrollToBottom(instant) {
   const box = $('#messages');
   if (!box) return;
-  const jump = () => { try { box.scrollTop = box.scrollHeight; } catch (e) {} };
+  const jump = () => {
+    try { box.scrollTop = box.scrollHeight; } catch (e) {}
+    if (!instant) return;
+    /* 폰 레이아웃: 메시지 영역이 늘어나 페이지가 스크롤되는 경우에는 창을 최근 대화·입력줄로 내린다 */
+    try {
+      const card = $('#chatCard');
+      if (!card || getComputedStyle(card).display === 'none') return;
+      if (box.scrollHeight - box.clientHeight > 4) return;
+      const composer = card.querySelector('.composer');
+      if (!composer) return;
+      const r = composer.getBoundingClientRect();
+      if (r.bottom > window.innerHeight - 8 || r.top < 0) {
+        window.scrollTo({ top: Math.max(0, window.scrollY + r.bottom - window.innerHeight + 12), behavior: 'auto' });
+      }
+    } catch (e) {}
+  };
   if (!instant) { jump(); return; }
   /* CSS의 scroll-behavior:smooth가 점프를 삼키지 않도록 잠깐 끄고 두 프레임에 걸쳐 확실히 내린다 */
   const prev = box.style.scrollBehavior;
