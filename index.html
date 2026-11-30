@@ -1056,8 +1056,31 @@ function dayLabel(ts) {
   return base;
 }
 
-function renderChat() {
+/* ---------- 채팅 스크롤: 항상 최근 대화(맨 아래)로 ---------- */
+let chatFollow = true;
+function chatNearBottom(box) {
+  if (!box) return true;
+  return box.scrollHeight - box.scrollTop - box.clientHeight <= 96;
+}
+function chatScrollToBottom(instant) {
   const box = $('#messages');
+  if (!box) return;
+  const jump = () => { try { box.scrollTop = box.scrollHeight; } catch (e) {} };
+  if (!instant) { jump(); return; }
+  /* CSS의 scroll-behavior:smooth가 점프를 삼키지 않도록 잠깐 끄고 두 프레임에 걸쳐 확실히 내린다 */
+  const prev = box.style.scrollBehavior;
+  box.style.scrollBehavior = 'auto';
+  jump();
+  requestAnimationFrame(() => {
+    jump();
+    requestAnimationFrame(() => { box.style.scrollBehavior = prev || ''; jump(); });
+  });
+}
+
+function renderChat(follow) {
+  const box = $('#messages');
+  const stick = follow === 'force' ? true : (follow === 'keep' ? chatFollow : chatNearBottom(box));
+  const prevTop = box.scrollTop;
   if (!state.messages.length) {
     box.innerHTML = '<div class="chat-empty">아직 대화가 없어요. @피치 처럼 멘션해서 첫 지시를 내려 보세요 💌</div>';
   } else {
@@ -1086,7 +1109,9 @@ function renderChat() {
     });
     box.innerHTML = parts.join('');
   }
-  box.scrollTop = box.scrollHeight;
+  /* 바닥 근처에서 읽고 있었거나 새로 그린 화면이면 최근 대화로, 멀리 올려 읽는 중이면 그 자리를 지킨다 */
+  if (stick) { chatFollow = true; chatScrollToBottom(true); }
+  else { chatFollow = false; if (prevTop > 0) requestAnimationFrame(() => { try { box.scrollTop = prevTop; } catch (e) {} }); }
 
   const myHandle = (state.members[state.me] || {}).handle;
   const n = myHandle ? state.messages.filter((m) => m.who !== state.me && m.text.includes(myHandle)).length : 0;
@@ -1163,8 +1188,10 @@ function renderAll() { renderMap(); renderChat(); renderTodos(); renderNotes(); 
 async function publish(op) {
   op.id = op.id || uid();
   op.ts = op.ts || Date.now();
+  if (op.t === 'chat') chatFollow = true;   // 내가 보낸 글은 항상 맨 아래로
   applyOp(op);
   renderAll();
+  if (op.t === 'chat') { chatScrollToBottom(true); setTimeout(() => chatScrollToBottom(true), 80); }
   try {
     await backend.publish(op);
   } catch (err) {
@@ -1356,6 +1383,8 @@ $('#motionBtn').addEventListener('click', () => {
 });
 syncOfficeView();
 
+$('#messages').addEventListener('scroll', () => { chatFollow = chatNearBottom($('#messages')); }, { passive: true });
+
 /* ---------- 탭 ---------- */
 $$('#tabs button').forEach((b) => {
   b.addEventListener('click', () => {
@@ -1363,6 +1392,13 @@ $$('#tabs button').forEach((b) => {
     b.classList.add('active');
     $$('section.card[data-view]').forEach((s) => s.classList.toggle('active', s.dataset.view === b.dataset.tab));
     if (window.innerWidth <= 980) window.scrollTo({ top: 0, behavior: 'smooth' });
+    /* 채팅 탭으로 들어오면 언제나 최근 대화가 보이게 */
+    if (b.dataset.tab === 'chat') {
+      chatFollow = true;
+      requestAnimationFrame(() => chatScrollToBottom(true));
+      setTimeout(() => chatScrollToBottom(true), 60);
+      setTimeout(() => chatScrollToBottom(true), 240);
+    }
   });
 });
 
@@ -1412,8 +1448,13 @@ async function boot() {
   }
 
   renderAll();
+  /* 폰트·이미지가 붙은 뒤에도 한 번 더 최근 대화로 */
+  chatScrollToBottom(true);
+  setTimeout(() => chatScrollToBottom(true), 120);
+  setTimeout(() => chatScrollToBottom(true), 400);
 }
 
+window.addEventListener('load', () => chatScrollToBottom(true));
 window.addEventListener('beforeunload', save);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderAll(); });
 
