@@ -448,12 +448,12 @@
   .lock-guide{margin:0 0 16px;font-size:13px;color:var(--muted);line-height:1.55}
   .lock-form{display:flex;flex-direction:column;gap:10px}
   .lock-pin{
-    width:100%;padding:13px 10px;text-align:center;font-size:23px;letter-spacing:.42em;text-indent:.42em;
+    width:100%;padding:13px 10px;text-align:center;font-size:23px;letter-spacing:.3em;text-indent:.3em;
     font-family:'Jua','Gowun Dodum',sans-serif;color:var(--espresso);
     background:var(--milk);border:1.5px solid var(--line);border-radius:16px;outline:none;
     transition:border-color .15s ease, box-shadow .15s ease;
   }
-  .lock-pin::placeholder{color:#DCCDB8;letter-spacing:.38em}
+  .lock-pin::placeholder{color:#DCCDB8;letter-spacing:.3em}
   .lock-pin:focus{border-color:var(--latte);box-shadow:0 0 0 4px rgba(200,155,110,.14)}
   .lock-pin.err{border-color:#CE8674;animation:lockShake .32s ease}
   .lock-btn{
@@ -478,10 +478,10 @@
     <div class="lock-mark">☕</div>
     <h2>합동 비서실</h2>
     <p class="lock-sub">A.BROW × PICKLE 카페 라운지</p>
-    <p class="lock-guide">비서실 출입 비밀번호(PIN) 4자리를<br />입력하면 라운지로 들어갈 수 있어요.</p>
+    <p class="lock-guide">비서실 비밀번호를 입력하면<br />라운지로 들어갈 수 있어요.</p>
     <form class="lock-form" id="lockForm" autocomplete="off">
-      <input class="lock-pin" id="lockPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4"
-             placeholder="••••" aria-label="비서실 PIN 4자리" autocomplete="off" />
+      <input class="lock-pin" id="lockPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12"
+             placeholder="••••••" aria-label="비서실 비밀번호" autocomplete="off" />
       <button class="lock-btn" type="submit" id="lockSubmit">들어가기</button>
     </form>
     <p class="lock-msg" id="lockMsg" role="alert"></p>
@@ -1400,7 +1400,7 @@ window.addEventListener('beforeunload', save);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderAll(); });
 
 /* ---------- 🔐 비서실 잠금 (PIN · SHA-256 해시) ---------- */
-const LOCK_HASH = 'f8b40ff421c5607a72a3850306b3e25c70b36e0544c09bcb49e85db8a8fe6924';
+const LOCK_HASH = '746d860322c06f292cb81972d8424f2a7b26fbc4e2d799734dbda0b6a4b758f2';
 const LOCK_STORE = CONFIG.storeKey + '_unlock';
 let lockFails = 0;
 let lockFrozenUntil = 0;
@@ -1448,7 +1448,7 @@ $('#lockForm').addEventListener('submit', async (e) => {
     return;
   }
   const pin = $('#lockPin').value.trim();
-  if (!/^\d{4}$/.test(pin)) { lockError('숫자 4자리를 입력해 주세요'); return; }
+  if (!/^\d{1,12}$/.test(pin)) { lockError('비밀번호(숫자)를 입력해 주세요'); return; }
   if (!(window.crypto && crypto.subtle)) { lockError('이 브라우저에선 잠금 해제가 안 돼요 (https 주소로 열어 주세요)'); return; }
   let hash = '';
   try { hash = await sha256Hex(pin); } catch (err) { lockError('잠금 확인에 실패했어요 · 다시 시도해 주세요'); return; }
