@@ -4,8 +4,8 @@
 세아 님(`@sea_0422`)과 피클들(피치 · 똥치)이 한 화면에서
 라운지 자리·상태를 보고, 실시간으로 대화하고, 공동 할 일과 메모를 함께 관리합니다.
 
-- 배포: GitHub Pages (https://aoikeiken-sea.github.io/abrow-pickle-office/)
-- 구성: `index.html` 단일 파일 (빌드 없음) + `.nojekyll` + `assets/` 3D 클레이 그림
+- 배포: GitHub Pages (https://aoikeiken-sea.github.io/abrow-pickle-office/) — 2026-12-01부터 **Firebase 로그인 + PIN 잠금**
+- 구성: `index.html` 단일 파일 (빌드 없음) + `.nojekyll` + `assets/` 3D 클레이 그림 + `firebase.json` / `database.rules.json`(DB 규칙 사본)
 - 컨셉: ☕ 아늑한 카페·라운지 (크림·오트밀 라떼 `#FAF5EE` / `#F3E8D8` + 우드·에스프레소 브라운 `#4A3525` / `#8B5E3C` / `#C89B6E`)
 
 ## 기능
@@ -18,8 +18,8 @@
 2. **실시간 라운지 채팅** — 발신자(세아 · 피치 · 똥치)를 골라 말하고,
    `@이름` 멘션 자동완성과 멘션 하이라이트, 나에게 온 멘션 카운터가 있습니다.
 3. **공동 할 일 & 메모 보드** — 담당(`@피치`)을 지정해 등록하고, 누구나 완료 체크·삭제.
-4. **보안** — 전화번호·주소·비밀번호 같은 민감한 개인정보는 코드와 기본 데이터에 넣지 않았습니다.
-   공개 페이지이므로 방문자 누구나 볼 수 있다는 안내를 하단에 표시합니다.
+4. **보안** — 2026-12-01부터 Firebase Authentication(이메일/비밀번호)으로 들어온 **멤버 계정**과 기기 PIN(6자리)을 모두 통과해야 열립니다.
+   실시간 DB도 허용 계정만 읽고 쓸 수 있어서, 제3자가 페이지에서 글을 올릴 수 없습니다. 그래도 민감한 개인정보는 적지 마세요.
 
 ## 사용법 (세아 님용 3줄 요약)
 
@@ -46,10 +46,26 @@ const CONFIG = {
   모든 동작은 `ops` 아래 JSON 이벤트로 쌓이고, `EventSource`로 실시간 스트리밍됩니다. 다시 열어도 이벤트를 재생해 화면이 복원됩니다.
 - **ntfy 모드(예비)** — `backend: 'ntfy'`로 바꾸면 계정 없이 공개 pub/sub로 동작(서버 보관 12시간).
 
-### 보안 메모
+### 보안 메모 (2026-12-01 잠금)
 
-데모를 위해 Realtime Database 규칙은 공개 읽기/쓰기(`.read: true`, `.write: true`)입니다.
-그래서 **전화번호·주소·비밀번호 같은 개인정보는 절대 넣지 마세요.** 필요해지면 Firebase Auth(익명 로그인)와 규칙 제한을 붙이면 됩니다.
+- **로그인** — Firebase Authentication 이메일/비밀번호. 허용 계정 3개만 들어올 수 있습니다.
+  `aoikeiken@gmail.com`(세아 · 본인이 화면에서 직접 계정을 만들고 비밀번호를 정함), `peach@abrow-office.app`(피치), `abrow@abrow-office.app`(똥치).
+  서비스 계정 비밀번호는 저장소에 넣지 않습니다(피치 쪽은 실행 환경 `state/auth.json`).
+- **DB 규칙** — 루트는 닫혀 있고 `ops`만 위 3개 계정(UID 또는 이메일)에 열립니다. 원본은 Firebase 콘솔에 게시된 규칙이며 사본이 `database.rules.json`입니다.
+  멤버를 추가하려면: ① Firebase 콘솔 Authentication에서 계정 추가 → ② 위 규칙의 UID 목록에 추가 → ③ 콘솔 규칙 게시.
+- **기기 PIN** — 화면 잠금용 6자리 PIN(기기의 localStorage). DB 접근은 위 로그인 토큰이 담당하므로 PIN은 화면 가림용입니다.
+- 모든 요청은 `?auth=<Firebase ID 토큰>`으로 나가고, 토큰은 만료 5분 전에 자동 갱신됩니다(실시간 스트림은 45분마다 새 토큰으로 재연결).
+
+### 배포
+
+```
+# Firebase 호스팅으로 옮길 때 (무료 Spark 플랜)
+npm i -g firebase-tools
+firebase login
+firebase deploy --only hosting,database --project abrow-pickle-office
+```
+
+GitHub Pages는 `main` 브랜치 루트에서 그대로 서빙됩니다.
 
 ## 직접 실행
 
