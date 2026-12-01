@@ -480,10 +480,45 @@
     background:var(--milk);color:var(--muted);font-family:inherit;font-size:12.5px;cursor:pointer;box-shadow:var(--shadow-sm);
   }
   .lockbtn:hover{color:var(--espresso);border-color:var(--latte-soft)}
+  .lock-input{
+    text-align:left !important;letter-spacing:0 !important;text-indent:0 !important;
+    font-family:'Gowun Dodum','Apple SD Gothic Neo','Noto Sans KR',system-ui,sans-serif !important;
+    font-size:14.5px !important;padding:12px 14px !important;letter-spacing:0;
+  }
+  .lock-input::placeholder{color:#C9B7A1;letter-spacing:0;font-size:13.5px}
+  .lock-input[hidden]{display:none}
+  .auth-alt{margin:12px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5}
+  .auth-alt button{
+    padding:6px 8px;border:none;background:none;cursor:pointer;color:#8B5E3C;
+    font-family:inherit;font-size:12.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px;
+  }
+  .lock-btn:disabled{opacity:.65;cursor:default}
   @keyframes lockShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 </style>
 </head>
 <body class="locked">
+<!-- 🔐 비서실 로그인 (Firebase Authentication · 이메일/비밀번호) -->
+<div class="lock hide" id="authScreen" role="dialog" aria-modal="true" aria-label="비서실 로그인" aria-hidden="true">
+  <div class="lock-card">
+    <div class="lock-mark">☕</div>
+    <h2>합동 비서실</h2>
+    <p class="lock-sub">A.BROW × PICKLE 카페 라운지</p>
+    <p class="lock-guide" id="authGuide">멤버 계정으로 로그인하면<br />라운지로 들어갈 수 있어요.</p>
+    <form class="lock-form" id="authForm" autocomplete="on">
+      <input class="lock-pin lock-input" id="authEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="이메일" aria-label="이메일" />
+      <input class="lock-pin lock-input" id="authPass" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호" maxlength="72" />
+      <input class="lock-pin lock-input" id="authPass2" type="password" autocomplete="new-password" placeholder="비밀번호 한 번 더" aria-label="비밀번호 확인" maxlength="72" hidden />
+      <button class="lock-btn" type="submit" id="authSubmit">로그인</button>
+      <label class="lock-remember" for="authRemember">
+        <input type="checkbox" id="authRemember" checked />
+        <span>이 기기에서 로그인 유지</span>
+      </label>
+    </form>
+    <p class="auth-alt" id="authAlt"><button type="button" id="authModeBtn">처음이에요 · 계정 만들기</button></p>
+    <p class="lock-msg" id="authMsg" role="alert"></p>
+    <p class="lock-foot">☕ CHEONAN A.BROW · 비서실 전용</p>
+  </div>
+</div>
 <!-- 🔐 비서실 잠금 화면 (PIN · SHA-256 해시 비교) -->
 <div class="lock" id="lockScreen" role="dialog" aria-modal="true" aria-label="비서실 잠금" aria-hidden="false">
   <div class="lock-card">
@@ -516,6 +551,7 @@
     </a>
     <div class="top-right">
       <button class="lockbtn" id="relockBtn" type="button" title="비서실 다시 잠그기">🔒 잠금</button>
+      <button class="lockbtn" id="signOutBtn" type="button" title="이 기기에서 로그아웃">로그아웃</button>
       <button class="lockbtn" id="bioSetupBtn" type="button" title="지문(생체인증)으로 잠금 해제 설정" hidden>👆 지문 등록</button>
       <span class="pill" id="connPill"><span class="dot wait" id="connDot"></span><span id="connText">연결 중…</span></span>
       <span class="pill">👥 <b id="memberCount">0</b>명 근무 중</span>
@@ -715,6 +751,107 @@ function toast(msg) {
   toast._t = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
+/* ---------- 🔑 Firebase Auth (이메일/비밀번호 · RTDB는 로그인 토큰이 있어야 열림) ---------- */
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyBMbUZ2lWJOdi7kEIb3TbhstKaqvaUr8qw',
+  authDomain: 'abrow-pickle-office.firebaseapp.com',
+  projectId: 'abrow-pickle-office',
+  appId: '1:238950107302:web:8b6f722f2f5f7665aa4c67'
+};
+const AUTH_STORE = CONFIG.storeKey + '_auth';
+const AUTH_REMEMBER = CONFIG.storeKey + '_auth_remember';
+const authState = { session: null };
+
+function authRemember() {
+  try { const v = localStorage.getItem(AUTH_REMEMBER); return v === null ? true : v === '1'; } catch (e) { return true; }
+}
+function authLoad() {
+  try {
+    const raw = localStorage.getItem(AUTH_STORE) || sessionStorage.getItem(AUTH_STORE);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (s && s.idToken && s.refreshToken && s.email) return s;
+  } catch (e) {}
+  return null;
+}
+function authStore(s) {
+  try {
+    if (!s) {
+      localStorage.removeItem(AUTH_STORE); sessionStorage.removeItem(AUTH_STORE);
+    } else if (authRemember()) {
+      localStorage.setItem(AUTH_STORE, JSON.stringify(s)); sessionStorage.removeItem(AUTH_STORE);
+    } else {
+      sessionStorage.setItem(AUTH_STORE, JSON.stringify(s)); localStorage.removeItem(AUTH_STORE);
+    }
+  } catch (e) {}
+  authState.session = s || null;
+}
+async function authCall(path, body) {
+  const res = await fetch('https://identitytoolkit.googleapis.com/v1/' + path + '?key=' + FIREBASE_CONFIG.apiKey, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const code = (data && data.error && data.error.message) || ('HTTP' + res.status);
+    const err = new Error(code); err.code = code; throw err;
+  }
+  return data;
+}
+function authShape(d) {
+  return {
+    idToken: d.idToken, refreshToken: d.refreshToken,
+    email: d.email, uid: d.localId,
+    exp: Date.now() + Number(d.expiresIn || 3600) * 1000
+  };
+}
+async function authSignIn(email, password) {
+  return authShape(await authCall('accounts:signInWithPassword', { email, password, returnSecureToken: true }));
+}
+async function authSignUp(email, password) {
+  return authShape(await authCall('accounts:signUp', { email, password, returnSecureToken: true }));
+}
+async function authRefresh() {
+  const s = authState.session || authLoad();
+  if (!s) { const e = new Error('no-session'); e.code = 'no-session'; throw e; }
+  const res = await fetch('https://securetoken.googleapis.com/v1/token?key=' + FIREBASE_CONFIG.apiKey, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(s.refreshToken)
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok || !d.id_token) { const e = new Error('refresh-failed'); e.code = 'refresh-failed'; throw e; }
+  const n = {
+    idToken: d.id_token, refreshToken: d.refresh_token || s.refreshToken,
+    email: (d.email || s.email), uid: (d.user_id || s.uid),
+    exp: Date.now() + Number(d.expires_in || 3600) * 1000
+  };
+  authStore(n);
+  return n;
+}
+/* 만료 5분 전이면 미리 갱신한 뒤 토큰 반환 */
+async function authToken(force) {
+  let s = authState.session || authLoad();
+  if (!s) return null;
+  if (force || !s.exp || s.exp - Date.now() < 5 * 60 * 1000) {
+    try { s = await authRefresh(); } catch (e) { return null; }
+  }
+  authState.session = s;
+  return s.idToken;
+}
+function authQs(token) { return token ? ('?auth=' + encodeURIComponent(token)) : ''; }
+/* 멤버 계정인지 확인 (규칙에 허용된 계정만 통과) */
+async function authIsMember(token) {
+  try {
+    const res = await fetch(CONFIG.firebaseUrl + '/ops.json?shallow=true&auth=' + encodeURIComponent(token), { cache: 'no-store' });
+    if (res.ok) return true;
+    if (res.status === 401 || res.status === 403) return false;
+    return false;
+  } catch (e) { return false; }
+}
+function authSignedOutNotice() {
+  showAuthScreen('로그인이 만료됐어요 · 다시 로그인해 주세요');
+}
+
 /* ---------- 백엔드 (실시간 동기화) ---------- */
 const backend = {
   publish(op) {
@@ -731,17 +868,26 @@ const backend = {
     return res.text();
   },
   async fbPublish(op) {
-    const res = await fetch(CONFIG.firebaseUrl + '/ops.json', {
+    const t = await authToken();
+    const res = await fetch(CONFIG.firebaseUrl + '/ops.json' + authQs(t), {
       method: 'POST', body: JSON.stringify(op),
       headers: { 'Content-Type': 'application/json' }
     });
-    if (!res.ok) throw new Error('fb publish ' + res.status);
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) authSignedOutNotice();
+      throw new Error('fb publish ' + res.status);
+    }
     return res.text();
   },
 
   async loadBacklog() {
     if (CONFIG.backend === 'firebase' && CONFIG.firebaseUrl) {
-      const res = await fetch(CONFIG.firebaseUrl + '/ops.json', { cache: 'no-store' });
+      const t = await authToken();
+      const res = await fetch(CONFIG.firebaseUrl + '/ops.json' + authQs(t), { cache: 'no-store' });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) authSignedOutNotice();
+        throw new Error('fb load ' + res.status);
+      }
       const data = (await res.json()) || {};
       const out = Object.values(data).filter(Boolean);
       out.sort((a, b) => (a.ts || 0) - (b.ts || 0));
@@ -759,7 +905,8 @@ const backend = {
 
   listen(onOp) {
     if (CONFIG.backend === 'firebase' && CONFIG.firebaseUrl) {
-      // RTDB REST 스트리밍 (put = 스냅숏/단일 경로, patch = 부분 갱신)
+      // RTDB REST 스트리밍 (put = 스냅숏/단일 경로, patch = 부분 갱신) · ?auth= 로그인 토큰 필요
+      let es = null, timer = null, closed = false;
       const handle = (e) => {
         try {
           const d = JSON.parse(e.data);
@@ -774,12 +921,22 @@ const backend = {
           collect(v);
         } catch (err) {}
       };
-      const es = new EventSource(CONFIG.firebaseUrl + '/ops.json');
-      es.addEventListener('put', handle);
-      es.addEventListener('patch', handle);
-      es.onopen = () => setConnected(true);
-      es.onerror = () => setConnected(false);
-      return es;
+      const open = async () => {
+        if (closed) return;
+        const t = await authToken();
+        if (!t) { setConnected(false); return; }
+        if (es) { try { es.close(); } catch (err) {} }
+        es = new EventSource(CONFIG.firebaseUrl + '/ops.json' + authQs(t));
+        es.addEventListener('put', handle);
+        es.addEventListener('patch', handle);
+        es.onopen = () => setConnected(true);
+        es.onerror = () => setConnected(false);
+        clearTimeout(timer);
+        /* 토큰 만료 뒤에도 끊기지 않도록 45분마다 새 토큰으로 다시 연결 */
+        timer = setTimeout(async () => { try { await authRefresh(); } catch (err) {} open(); }, 45 * 60 * 1000);
+      };
+      open();
+      return { close() { closed = true; clearTimeout(timer); try { if (es) es.close(); } catch (err) {} } };
     }
     const es = new EventSource('https://ntfy.sh/' + CONFIG.ntfyTopic + '/sse');
     es.onopen = () => setConnected(true);
@@ -1704,10 +1861,106 @@ function chatBoot() {
   boot();
 }
 
-/* 시작: 이 기기에서 이미 인증했으면 바로 입장, 아니면 잠금 화면부터 */
-(function initLock() {
-  const rm = $('#lockRemember');
-  if (rm) rm.checked = rememberOn();
+/* ---------- 🔑 로그인 화면 (Firebase Auth) ---------- */
+let authMode = 'login';
+
+function showAuthScreen(msg) {
+  document.body.classList.add('locked');
+  officeUnlocked = false;
+  const ls = $('#lockScreen');
+  if (ls) { ls.classList.add('hide'); ls.setAttribute('aria-hidden', 'true'); }
+  const as = $('#authScreen');
+  if (as) { as.classList.remove('hide'); as.setAttribute('aria-hidden', 'false'); }
+  const m = $('#authMsg');
+  if (m) m.textContent = msg || '';
+  setTimeout(() => { try { $('#authEmail').focus(); } catch (e) {} }, 150);
+}
+
+function hideAuthScreen() {
+  const as = $('#authScreen');
+  if (as) { as.classList.add('hide'); as.setAttribute('aria-hidden', 'true'); }
+}
+
+function paintAuthMode() {
+  const signup = authMode === 'signup';
+  $('#authGuide').innerHTML = signup
+    ? '처음 한 번만 계정을 만들면 돼요.<br />비밀번호는 8자 이상으로 정해 주세요.'
+    : '멤버 계정으로 로그인하면<br />라운지로 들어갈 수 있어요.';
+  $('#authPass2').hidden = !signup;
+  $('#authSubmit').textContent = signup ? '계정 만들기' : '로그인';
+  $('#authPass').setAttribute('autocomplete', signup ? 'new-password' : 'current-password');
+  $('#authModeBtn').textContent = signup ? '이미 계정 있어요 · 로그인' : '처음이에요 · 계정 만들기';
+  $('#authMsg').textContent = '';
+}
+
+function authErrorText(err) {
+  const c = (err && err.code) || '';
+  if (c === 'EMAIL_NOT_FOUND' || c === 'INVALID_LOGIN_CREDENTIALS' || c === 'INVALID_PASSWORD' || c === 'INVALID_EMAIL') return '이메일이나 비밀번호가 맞지 않아요';
+  if (c === 'EMAIL_EXISTS') return '이미 계정이 있어요 · 로그인으로 들어와 주세요';
+  if (c === 'WEAK_PASSWORD') return '비밀번호가 너무 짧아요 (8자 이상)';
+  if (c === 'TOO_MANY_ATTEMPTS_TRY_LATER') return '시도가 너무 많아요 · 잠시 뒤에 다시 시도해 주세요';
+  if (c === 'OPERATION_NOT_ALLOWED') return '이 프로젝트에서 비밀번호 로그인이 꺼져 있어요';
+  if (c === 'not-member') return '비서실 멤버 계정이 아니에요 · 세아 님께 계정을 받아 주세요';
+  if (c === 'mismatch') return '비밀번호를 두 번 똑같이 입력해 주세요';
+  if (c === 'short') return '비밀번호는 8자 이상으로 정해 주세요';
+  return '로그인에 실패했어요 · 인터넷 연결을 확인하고 다시 시도해 주세요';
+}
+
+$('#authModeBtn').addEventListener('click', () => {
+  authMode = authMode === 'signup' ? 'login' : 'signup';
+  paintAuthMode();
+});
+
+$('#authRemember').addEventListener('change', (e) => {
+  try { localStorage.setItem(AUTH_REMEMBER, e.target.checked ? '1' : '0'); } catch (err) {}
+  if (authState.session) authStore(authState.session);
+});
+
+$('#authForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('#authEmail').value.trim();
+  const pass = $('#authPass').value;
+  const btn = $('#authSubmit');
+  if (!email || email.indexOf('@') < 0) { $('#authMsg').textContent = '이메일을 확인해 주세요'; return; }
+  if (!pass) { $('#authMsg').textContent = '비밀번호를 입력해 주세요'; return; }
+  if (authMode === 'signup') {
+    if (pass.length < 8) { $('#authMsg').textContent = authErrorText({ code: 'short' }); return; }
+    if (pass !== $('#authPass2').value) { $('#authMsg').textContent = authErrorText({ code: 'mismatch' }); return; }
+  }
+  btn.disabled = true;
+  btn.textContent = authMode === 'signup' ? '만드는 중…' : '로그인 중…';
+  $('#authMsg').textContent = '';
+  try {
+    const s = authMode === 'signup' ? await authSignUp(email, pass) : await authSignIn(email, pass);
+    const ok = await authIsMember(s.idToken);
+    if (!ok) { authStore(null); const err = new Error('not-member'); err.code = 'not-member'; throw err; }
+    authStore(s);
+    $('#authPass').value = '';
+    $('#authPass2').value = '';
+    hideAuthScreen();
+    enterPinGate();
+    toast('로그인 완료 · 비밀번호(PIN)로 비서실 열기 ☕');
+    authMode = 'login';
+    paintAuthMode();
+  } catch (err) {
+    $('#authMsg').textContent = authErrorText(err);
+    const box = $('#authPass');
+    box.classList.remove('err'); void box.offsetWidth; box.classList.add('err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = authMode === 'signup' ? '계정 만들기' : '로그인';
+  }
+});
+
+$('#signOutBtn').addEventListener('click', () => {
+  if (!window.confirm('이 기기에서 비서실 로그아웃할까요?')) return;
+  authStore(null);
+  try { clearUnlockToken(); } catch (e) {}
+  location.reload();
+});
+
+/* PIN 잠금 단계 (로그인 유지 중이면 이 화면만 보임) */
+function enterPinGate() {
   let token = null;
   try { token = localStorage.getItem(LOCK_STORE); } catch (e) {}
   if (token !== LOCK_HASH) { try { token = sessionStorage.getItem(LOCK_STORE); } catch (e) {} }
@@ -1719,6 +1972,23 @@ function chatBoot() {
     setTimeout(() => { try { $('#lockPin').focus(); } catch (e) {} }, 120);
   }
   Promise.resolve(detectBio()).then(paintBioUI).catch(paintBioUI);
+}
+
+/* 시작: ① 로그인 세션 확인 → ② PIN 잠금 → ③ 라운지 */
+(async function initApp() {
+  const rm = $('#lockRemember');
+  if (rm) rm.checked = rememberOn();
+  const rmAuth = $('#authRemember');
+  if (rmAuth) rmAuth.checked = authRemember();
+  paintAuthMode();
+  const saved = authLoad();
+  if (saved) {
+    authState.session = saved;
+    const t = await authToken();
+    if (t && await authIsMember(t)) { hideAuthScreen(); enterPinGate(); return; }
+    authStore(null);
+  }
+  showAuthScreen();
 })();
 </script>
 </body>
