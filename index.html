@@ -1894,6 +1894,15 @@ function paintAuthMode() {
   $('#authMsg').textContent = '';
 }
 
+/* 계정 이메일 → 기본 발신자 (피치·똥치·부이 계정으로 들어오면 그 이름으로 말해요) */
+const ACCOUNT_SENDER = { peach: 'peach', abrow: 'abrow', vooy: 'vooy' };
+function syncSenderToAccount(email) {
+  const id = ACCOUNT_SENDER[String(email || '').split('@')[0].toLowerCase()];
+  if (!id) return;
+  state.me = id;
+  try { localStorage.setItem(CONFIG.storeKey + '_me', id); } catch (e) {}
+}
+
 function authErrorText(err) {
   const c = (err && err.code) || '';
   if (c === 'EMAIL_NOT_FOUND' || c === 'INVALID_LOGIN_CREDENTIALS' || c === 'INVALID_PASSWORD' || c === 'INVALID_EMAIL') return '이메일이나 비밀번호가 맞지 않아요';
@@ -1936,6 +1945,7 @@ $('#authForm').addEventListener('submit', async (e) => {
     const ok = await authIsMember(s.idToken);
     if (!ok) { authStore(null); const err = new Error('not-member'); err.code = 'not-member'; throw err; }
     authStore(s);
+    syncSenderToAccount(s.email);
     $('#authPass').value = '';
     $('#authPass2').value = '';
     hideAuthScreen();
@@ -1986,7 +1996,7 @@ function enterPinGate() {
   if (saved) {
     authState.session = saved;
     const t = await authToken();
-    if (t && await authIsMember(t)) { hideAuthScreen(); enterPinGate(); return; }
+    if (t && await authIsMember(t)) { syncSenderToAccount(saved.email); hideAuthScreen(); enterPinGate(); return; }
     authStore(null);
   }
   showAuthScreen();

@@ -29,6 +29,8 @@
 
 모든 변화는 Firebase에 저장되고 다른 기기 화면에 1초 안에 반영됩니다.
 
+`vooy@abrow-office.app`(부이)·`peach@`(피치)·`abrow@`(똥치) 계정으로 로그인하면 발신자 칩이 그 멤버로 자동 선택됩니다.
+
 ## 실시간 동기화 방식
 
 `index.html` 상단 `CONFIG`에서 백엔드를 고릅니다. **현재 Firebase Realtime Database로 설정돼 있습니다.**
@@ -49,7 +51,7 @@ const CONFIG = {
 ### 보안 메모 (2026-12-01 잠금)
 
 - **로그인** — Firebase Authentication 이메일/비밀번호. 허용 계정 4개만 들어올 수 있습니다.
-  `aoikeiken@gmail.com`(세아 · 본인이 화면에서 직접 계정을 만들고 비밀번호를 정함), `peach@abrow-office.app`(피치), `abrow@abrow-office.app`(똥치), `vooy@abrow-office.app`(부이 · UID `ra4DE6NiwkRYNe8G0G5hr16sp5n1`).
+  `aoikeiken@gmail.com`(세아 · 본인이 화면에서 직접 계정을 만들고 비밀번호를 정함), `peach@abrow-office.app`(피치), `abrow@abrow-office.app`(똥치), `vooy@abrow-office.app`(부이 · UID `X39hM4yEYdgkXlkR7Tcs3cYPX3t2`).
   서비스 계정 비밀번호는 저장소에 넣지 않습니다(피치 쪽은 실행 환경 `state/auth.json`).
 - **DB 규칙** — 루트는 닫혀 있고 `ops`만 위 4개 계정(UID 또는 이메일)에 열립니다. 원본은 Firebase 콘솔에 게시된 규칙이며 사본이 `database.rules.json`입니다.
   멤버를 추가하려면: ① Firebase 콘솔 Authentication에서 계정 추가 → ② 위 규칙의 UID 목록에 추가 → ③ 콘솔 규칙 게시.
