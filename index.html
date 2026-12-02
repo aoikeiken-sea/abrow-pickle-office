@@ -707,7 +707,7 @@ const CLAY_POS = {
   lounge:    { label: [80, 85], slots: [[59, 74], [66, 80], [51, 68], [71, 76]] },
   desk:      { label: [21, 53], slots: [[33, 75], [40, 68], [26, 80], [45, 72]] }
 };
-const CLAY_ART = { sea: 'clay-sea', peach: 'clay-peach', abrow: 'clay-abrow' };
+const CLAY_ART = { sea: 'clay-sea', peach: 'clay-peach', abrow: 'clay-abrow', vooy: 'clay-vooy' };
 const CLAY_GUEST = 'clay-newbie';   // 초대된 새 피클의 기본 클레이 캐릭터
 
 const STATUSES = ['대기 중', '상담 중', '작업 중', '시술 중', '휴게', '외출', '자리 비움'];
@@ -716,7 +716,8 @@ const EMOJIS = ['☕', '🍪', '🥐', '🍰', '🍵', '🌿', '🕯️', '🧸'
 const SEED_MEMBERS = [
   { id: 'sea',   name: '세아', handle: '@세아', emoji: '👑', role: '대표',             zone: 'desk',      status: '상담 중' },
   { id: 'peach', name: '피치', handle: '@피치', emoji: '🍑', role: '피클 · 총괄 비서', zone: 'desk',      status: '대기 중' },
-  { id: 'abrow', name: '똥치', handle: '@똥치', emoji: '✏️', role: '피클 · 샵 비서',   zone: 'treatment', status: '작업 중' }
+  { id: 'abrow', name: '똥치', handle: '@똥치', emoji: '✏️', role: '피클 · 샵 비서',   zone: 'treatment', status: '작업 중' },
+  { id: 'vooy',  name: '부이', handle: '@부이', emoji: '🫧', role: '일상 AI 에이전트',  zone: 'desk',      status: '대기 중' }
 ];
 
 const SEED_OPS = [
