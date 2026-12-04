@@ -727,7 +727,7 @@ const SEED_MEMBERS = [
   { id: 'peach', name: '피치', handle: '@피치', emoji: '🍑', role: '피클 · 총괄 비서', zone: 'desk',      status: '대기 중' },
   { id: 'abrow', name: '똥치', handle: '@똥치', emoji: '✏️', role: '피클 · 샵 비서',   zone: 'treatment', status: '작업 중' },
   { id: 'vooy',  name: '부이', handle: '@부이', emoji: '🫧', role: '일상 AI 에이전트',  zone: 'desk',      status: '대기 중' },
-  { id: 'kkobung', name: '꼬붕이', handle: '@꼬붕이', emoji: '🐥', role: '피클 · 심부름 담당', zone: 'counter', status: '대기 중' }
+  { id: 'kkobung', name: '꼬붕이', handle: '@꼬붕이', emoji: '🐥', role: '피클 · 스마트플레이스 주간 실적 · 메일 광고 정리', zone: 'counter', status: '대기 중' }
 ];
 
 const SEED_OPS = [
@@ -1078,6 +1078,8 @@ function seed() {
 function migrateMembers() {
   const a = state.members.abrow;
   if (a) { a.name = '똥치'; a.handle = '@똥치'; }
+  const kb = state.members.kkobung;
+  if (kb && kb.role === '피클 · 심부름 담당') kb.role = '피클 · 스마트플레이스 주간 실적 · 메일 광고 정리';
   // 새 피클(newbie)은 기본 멤버에서 빠졌어요 — 필요하면 ＋ 피클 초대로 추가
   Object.keys(state.members).forEach((id) => {
     const m = state.members[id];
@@ -1290,6 +1292,23 @@ function chatScrollToBottom(instant) {
    t:'task.ack'(접수) · t:'task.done'(완료) 를 보내면 말풍선 아래 표시가 바뀌어요. */
 const BOSS_ID = 'sea';
 const ROUTER_BOT = 'peach';
+
+/* 📌 아이들별 고정 담당 업무 — 세아가 멘션 없이 말해도 키워드가 맞으면 담당자에게 갑니다 */
+const DUTIES = [
+  {
+    id: 'smartplace-weekly', who: 'kkobung', label: '스마트플레이스 주간 실적',
+    keywords: ['스마트플레이스', '스마트 플레이스', '플레이스 실적', '주간 실적', '주간실적']
+  },
+  {
+    id: 'mail-ads', who: 'kkobung', label: '네이버·구글·카카오 메일 광고 정리',
+    keywords: ['네이버메일', '네이버 메일', '구글메일', '구글 메일', '지메일', 'gmail', '카카오메일', '카카오 메일',
+      '카카오톡 메일', '카톡 메일', '다음메일', '다음 메일', '광고 메일', '광고메일', '메일 광고', '메일광고', '메일 정리', '스팸']
+  }
+];
+function dutyFor(text) {
+  const t = String(text || '').toLowerCase();
+  return DUTIES.find((d) => d.keywords.some((k) => t.includes(k.toLowerCase()))) || null;
+}
 const ALL_HANDLES = ['@모두', '@전체', '@다들', '@아이들'];
 
 function botMembers() { return memberList().filter((m) => m.id !== BOSS_ID); }
@@ -1450,6 +1469,7 @@ function openPresenceModal(mid, zoneId) {
   $('#modal').innerHTML = `
     <h3>${m.emoji} ${esc(m.name)}</h3>
     <p class="hint">${esc(m.role || '')} · ${esc(m.handle)}</p>
+    ${DUTIES.some((d) => d.who === mid) ? `<label>📌 고정 담당 업무</label><div class="by" style="display:flex;flex-wrap:wrap;gap:5px">${DUTIES.filter((d) => d.who === mid).map((d) => `<span class="tag">${esc(d.label)}</span>`).join('')}</div>` : ''}
     <label>있는 곳</label>
     <select id="mZone">${ZONES.map((z) => `<option value="${z.id}" ${(zoneId || m.zone) === z.id ? 'selected' : ''}>${z.emoji} ${z.name}</option>`).join('')}</select>
     <label>상태</label>
@@ -1575,13 +1595,21 @@ function sendMessage() {
   /* 세아가 말하면 해당 아이들에게 바로 전달 (멘션이 없으면 총괄 비서 피치에게) */
   let to = relayTargets(text);
   let body = text;
-  if (!to.length && state.members[ROUTER_BOT]) {
-    to = [ROUTER_BOT];
-    body = state.members[ROUTER_BOT].handle + ' ' + text;
+  let duty = null;
+  if (!to.length) {
+    /* 멘션이 없으면 담당 업무 키워드로 먼저 찾고, 없으면 총괄 비서 피치에게 */
+    duty = dutyFor(text);
+    const owner = duty ? duty.who : ROUTER_BOT;
+    if (state.members[owner]) {
+      to = [owner];
+      body = state.members[owner].handle + ' ' + text;
+    }
   }
   publish({ t: 'chat', m: { id: mid, who: state.me, text: body, ts } });
   if (to.length) {
-    publish({ t: 'task', task: { id: 'k' + uid(), mid, from: BOSS_ID, to, text: body, ts } });
+    const task = { id: 'k' + uid(), mid, from: BOSS_ID, to, text: body, ts };
+    if (duty) task.duty = duty.id;
+    publish({ t: 'task', task });
     toast(to.map((id) => (state.members[id] || {}).name).filter(Boolean).join(' · ') + '에게 바로 전달했어요 📨');
   }
 }
