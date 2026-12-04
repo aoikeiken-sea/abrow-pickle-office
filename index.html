@@ -850,7 +850,8 @@ const SEED_MEMBERS = [
   { id: 'peach', name: '피치', handle: '@피치', emoji: '🍑', role: '피클 · 총괄 비서 · 일정·매출', zone: 'desk',      status: '대기 중' },
   { id: 'abrow', name: '똥치', handle: '@똥치', emoji: '✏️', role: '피클 · 홍보 비서 · SNS·노션 · 하루 영단어', zone: 'treatment', status: '작업 중' },
   { id: 'vooy',  name: '부이', handle: '@부이', emoji: '🫧', role: '일상 AI 에이전트 · 세아 님 생활', zone: 'desk',      status: '대기 중' },
-  { id: 'kkobung', name: '꼬붕이', handle: '@꼬붕이', emoji: '🐥', role: 'GPT dot · 네이버 전담 · 메일 정리', zone: 'counter', status: '대기 중' }
+  { id: 'kkobung', name: '꼬붕이', handle: '@꼬붕이', emoji: '🐥', role: 'GPT dot · 네이버 전담 · 메일 정리', zone: 'counter', status: '대기 중' },
+  { id: 'aside', name: '어사이드', handle: '@어사이드', emoji: '🖋️', role: 'Aside 브라우저 에이전트 · 블로그', zone: 'lounge', status: '대기 중' }
 ];
 
 const SEED_OPS = [
@@ -1506,8 +1507,13 @@ const DUTIES = [
       '카카오톡 메일', '카톡 메일', '다음메일', '다음 메일', '광고 메일', '광고메일', '메일 광고', '메일광고', '메일 정리', '스팸']
   },
   {
+    /* 2026-12-04: 블로그 글은 어사이드(Aside 브라우저 에이전트)가 써요 — 네이버 블로그도 어사이드 */
+    id: 'blog', who: 'aside', label: '블로그 글 쓰기·발행 (네이버 블로그 포함)',
+    keywords: ['블로그', '포스팅', 'blog']
+  },
+  {
     /* 2026-12-04: 네이버가 피클(피치·똥치) 접근을 막아서 네이버 일은 전부 꼬붕이 몫 */
-    id: 'naver', who: 'kkobung', label: '네이버 관련 모든 일 (예약·리뷰 답글·톡톡·블로그)',
+    id: 'naver', who: 'kkobung', label: '네이버 관련 모든 일 (예약·리뷰 답글·톡톡) — 블로그는 어사이드',
     keywords: ['네이버', 'naver', '스마트플레이스', '스마트 플레이스', '플레이스', '톡톡', '블로그', '지식인', 'n예약', 'n페이']
   },
   {
@@ -1585,7 +1591,8 @@ const CREW_INTRO = {
   peach: '피클 · 총괄 비서 — 지시 분배, 가게 일정·돈 관리. 어디에도 안 맞는 일은 피치가 받아요',
   abrow: '피클 · 홍보 비서 — 인스타·SNS 홍보와 "정보" 댓글용 노션 자료, 하루 영단어',
   vooy: '일상 AI 에이전트 — 가게 밖 세아 님 생활 전부',
-  kkobung: 'GPT dot · 네이버 전담 — 피클이 못 들어가는 네이버 일 전부와 메일 정리'
+  kkobung: 'GPT dot · 네이버 전담 — 피클이 못 들어가는 네이버 일 전부와 메일 정리',
+  aside: 'Aside 브라우저 에이전트 — 이 PC의 Aside 브라우저로 블로그 글을 써요'
 };
 function dutyFor(text) {
   const t = String(text || '').toLowerCase();
@@ -2245,22 +2252,35 @@ function sendMessage() {
   publish({ t: 'task', task });
   const names = (ids) => ids.map((id) => (state.members[id] || {}).name).filter(Boolean).join(' · ');
   toast(r.rerouted.length
-    ? `네이버 일은 꼬붕이 담당이라 ${names(r.rerouted)} 대신 ${names(r.to)}에게 전달했어요 📨`
+    ? `${ownerNote(r.owner)} ${names(r.rerouted)} 대신 ${names(r.to)}에게 전달했어요 📨`
     : names(r.to) + '에게 바로 전달했어요 📨');
 }
 
 /* 누가 받을지 계산 — 보내기 전 미리보기와 실제 전달에 똑같이 써요
    · 세아: @멘션한 아이에게 바로. 멘션이 없으면 담당 업무 키워드 → 없으면 피치. 네이버 일은 꼬붕이만. 직접 하는 일은 안 보냄
    · 다른 아이로 말할 때: @멘션한 아이에게만 전달 */
+const BLOG_OWNER = 'aside';
+function isBlogJob(text) {
+  const t = String(text || '').toLowerCase();
+  const d = DUTIES.find((x) => x.id === 'blog');
+  return !!d && d.keywords.some((k) => t.includes(k.toLowerCase()));
+}
+function ownerNote(owner) { return owner === BLOG_OWNER ? '블로그는 어사이드 담당이라' : '네이버 일은 꼬붕이 담당이라'; }
 function routeFor(text, me) {
-  const out = { to: [], duty: null, rerouted: [], body: text, self: false };
+  const out = { to: [], duty: null, rerouted: [], body: text, self: false, owner: null };
   const mentioned = relayTargets(text).filter((id) => id !== me);
   if (me !== BOSS_ID) { out.to = mentioned; return out; }
   let to = mentioned.slice();
   let duty = dutyFor(text);
-  if (isNaverJob(text) && state.members[NAVER_OWNER]) {
+  if (isBlogJob(text) && state.members[BLOG_OWNER]) {
+    /* 블로그는 어사이드 전담 — 다른 아이를 멘션했어도 어사이드에게만 */
+    out.rerouted = to.filter((id) => id !== BLOG_OWNER);
+    out.owner = BLOG_OWNER;
+    to = [BLOG_OWNER];
+  } else if (isNaverJob(text) && state.members[NAVER_OWNER]) {
     /* 네이버 일은 꼬붕이 전담 — 다른 아이를 멘션했어도 꼬붕이에게만 보낸다 */
     out.rerouted = to.filter((id) => id !== NAVER_OWNER);
+    out.owner = NAVER_OWNER;
     to = [NAVER_OWNER];
   } else if (!to.length && isSelfJob(text)) {
     /* 시술·고객 관리, 재료·재고·발주는 세아 님이 직접 해요 — 멘션이 없으면 아무에게도 보내지 않아요 */
@@ -2304,7 +2324,7 @@ function renderRecipients() {
       return m ? `<span class="rcv">${m.emoji || ''} ${esc(m.name)}</span>` : '';
     }).join('');
     if (r.duty) html += ` <small>· ${esc(r.duty.label)}</small>`;
-    if (r.rerouted.length) html += ` <small>· 네이버 일은 꼬붕이 담당</small>`;
+    if (r.rerouted.length) html += ` <small>· ${ownerNote(r.owner)}</small>`;
   }
   el.innerHTML = html;
   el.classList.add('show');
@@ -2707,7 +2727,7 @@ function paintAuthMode() {
 }
 
 /* 계정 이메일 → 기본 발신자 (피치·똥치·부이·꼬붕이 계정으로 들어오면 그 이름으로 말해요) */
-const ACCOUNT_SENDER = { peach: 'peach', abrow: 'abrow', vooy: 'vooy', kkobung: 'kkobung' };
+const ACCOUNT_SENDER = { peach: 'peach', abrow: 'abrow', vooy: 'vooy', kkobung: 'kkobung', aside: 'aside' };
 function syncSenderToAccount(email) {
   const id = ACCOUNT_SENDER[String(email || '').split('@')[0].toLowerCase()];
   if (!id) return;
