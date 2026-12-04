@@ -3,8 +3,8 @@
     ".read": false,
     ".write": false,
     "ops": {
-      ".read": "auth!=null&&(auth.uid==='2SO4PfCaLwPKDNUJdR03RffDWa63'||auth.uid==='11Ke4uGWwrMBQEJNODaB788bnZh2'||auth.uid==='X39hM4yEYdgkXlkR7Tcs3cYPX3t2'||auth.token.email==='aoikeiken@gmail.com')",
-      ".write": "auth!=null&&(auth.uid==='2SO4PfCaLwPKDNUJdR03RffDWa63'||auth.uid==='11Ke4uGWwrMBQEJNODaB788bnZh2'||auth.uid==='X39hM4yEYdgkXlkR7Tcs3cYPX3t2'||auth.token.email==='aoikeiken@gmail.com')",
+      ".read": "auth!=null&&(auth.uid==='2SO4PfCaLwPKDNUJdR03RffDWa63'||auth.uid==='11Ke4uGWwrMBQEJNODaB788bnZh2'||auth.uid==='X39hM4yEYdgkXlkR7Tcs3cYPX3t2'||auth.uid==='sdAyeNhaV8WLKJwpZ3Jos1XO3el2'||auth.token.email==='aoikeiken@gmail.com')",
+      ".write": "auth!=null&&(auth.uid==='2SO4PfCaLwPKDNUJdR03RffDWa63'||auth.uid==='11Ke4uGWwrMBQEJNODaB788bnZh2'||auth.uid==='X39hM4yEYdgkXlkR7Tcs3cYPX3t2'||auth.uid==='sdAyeNhaV8WLKJwpZ3Jos1XO3el2'||auth.token.email==='aoikeiken@gmail.com')",
       "$opId": {
         ".validate": "newData.hasChildren(['id','t','ts'])"
       }
