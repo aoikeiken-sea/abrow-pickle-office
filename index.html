@@ -727,7 +727,7 @@ const SEED_MEMBERS = [
   { id: 'peach', name: '피치', handle: '@피치', emoji: '🍑', role: '피클 · 총괄 비서', zone: 'desk',      status: '대기 중' },
   { id: 'abrow', name: '똥치', handle: '@똥치', emoji: '✏️', role: '피클 · 샵 비서',   zone: 'treatment', status: '작업 중' },
   { id: 'vooy',  name: '부이', handle: '@부이', emoji: '🫧', role: '일상 AI 에이전트',  zone: 'desk',      status: '대기 중' },
-  { id: 'kkobung', name: '꼬붕이', handle: '@꼬붕이', emoji: '🐥', role: '피클 · 스마트플레이스 주간 실적 · 메일 광고 정리', zone: 'counter', status: '대기 중' }
+  { id: 'kkobung', name: '꼬붕이', handle: '@꼬붕이', emoji: '🐥', role: '피클 · 네이버 전담 · 스마트플레이스 주간 실적 · 메일 광고 정리', zone: 'counter', status: '대기 중' }
 ];
 
 const SEED_OPS = [
@@ -1079,7 +1079,7 @@ function migrateMembers() {
   const a = state.members.abrow;
   if (a) { a.name = '똥치'; a.handle = '@똥치'; }
   const kb = state.members.kkobung;
-  if (kb && kb.role === '피클 · 심부름 담당') kb.role = '피클 · 스마트플레이스 주간 실적 · 메일 광고 정리';
+  if (kb && (kb.role === '피클 · 심부름 담당' || kb.role === '피클 · 스마트플레이스 주간 실적 · 메일 광고 정리')) kb.role = '피클 · 네이버 전담 · 스마트플레이스 주간 실적 · 메일 광고 정리';
   // 새 피클(newbie)은 기본 멤버에서 빠졌어요 — 필요하면 ＋ 피클 초대로 추가
   Object.keys(state.members).forEach((id) => {
     const m = state.members[id];
@@ -1303,11 +1303,23 @@ const DUTIES = [
     id: 'mail-ads', who: 'kkobung', label: '네이버·구글·카카오 메일 광고 정리',
     keywords: ['네이버메일', '네이버 메일', '구글메일', '구글 메일', '지메일', 'gmail', '카카오메일', '카카오 메일',
       '카카오톡 메일', '카톡 메일', '다음메일', '다음 메일', '광고 메일', '광고메일', '메일 광고', '메일광고', '메일 정리', '스팸']
+  },
+  {
+    /* 2026-12-04: 네이버가 피클(피치·똥치) 접근을 막아서 네이버 일은 전부 꼬붕이 몫 */
+    id: 'naver', who: 'kkobung', label: '네이버 관련 모든 일 (피클 접근 차단)',
+    keywords: ['네이버', 'naver', '스마트플레이스', '스마트 플레이스', '플레이스', '톡톡', '블로그', '지식인', 'n예약', 'n페이']
   }
 ];
 function dutyFor(text) {
   const t = String(text || '').toLowerCase();
   return DUTIES.find((d) => d.keywords.some((k) => t.includes(k.toLowerCase()))) || null;
+}
+/* 네이버 일: 피클 접근이 막혀서 누구를 멘션해도 꼬붕이에게만 보냅니다 */
+const NAVER_OWNER = 'kkobung';
+function isNaverJob(text) {
+  const t = String(text || '').toLowerCase();
+  const d = DUTIES.find((x) => x.id === 'naver');
+  return !!d && d.keywords.some((k) => t.includes(k.toLowerCase()));
 }
 const ALL_HANDLES = ['@모두', '@전체', '@다들', '@아이들'];
 
@@ -1593,24 +1605,43 @@ function sendMessage() {
     return;
   }
   /* 세아가 말하면 해당 아이들에게 바로 전달 (멘션이 없으면 총괄 비서 피치에게) */
-  let to = relayTargets(text);
-  let body = text;
-  let duty = null;
-  if (!to.length) {
+  const mentioned = relayTargets(text);
+  let to = mentioned.slice();
+  let duty = dutyFor(text);
+  let rerouted = [];
+  if (isNaverJob(text) && state.members[NAVER_OWNER]) {
+    /* 네이버 일은 꼬붕이 전담 — 다른 아이를 멘션했어도 꼬붕이에게만 보낸다 */
+    rerouted = to.filter((id) => id !== NAVER_OWNER);
+    to = [NAVER_OWNER];
+  } else if (!to.length) {
     /* 멘션이 없으면 담당 업무 키워드로 먼저 찾고, 없으면 총괄 비서 피치에게 */
-    duty = dutyFor(text);
     const owner = duty ? duty.who : ROUTER_BOT;
-    if (state.members[owner]) {
-      to = [owner];
-      body = state.members[owner].handle + ' ' + text;
-    }
+    if (state.members[owner]) to = [owner];
+  }
+  if (duty && !to.includes(duty.who)) duty = null;
+  /* 받는 아이의 멘션이 글에 없으면 앞에 붙여서, 멘션만 보는 봇도 알아채게 */
+  let body = text;
+  if (rerouted.length || (isNaverJob(text) && ALL_HANDLES.some((h) => text.includes(h)))) {
+    /* 네이버 일에서 빠진 아이들의 멘션(@모두 포함)은 지워서, 멘션만 보는 봇이 잘못 움직이지 않게 */
+    rerouted.map((id) => (state.members[id] || {}).handle).concat(ALL_HANDLES).forEach((h) => {
+      if (h) body = body.split(h).join('');
+    });
+    body = body.replace(/\s{2,}/g, ' ').trim();
+  }
+  if (!ALL_HANDLES.some((h) => body.includes(h))) {
+    const add = to.map((id) => (state.members[id] || {}).handle).filter((h) => h && !body.includes(h));
+    if (add.length) body = add.join(' ') + ' ' + body;
   }
   publish({ t: 'chat', m: { id: mid, who: state.me, text: body, ts } });
   if (to.length) {
     const task = { id: 'k' + uid(), mid, from: BOSS_ID, to, text: body, ts };
     if (duty) task.duty = duty.id;
+    if (rerouted.length) task.rerouted = rerouted;
     publish({ t: 'task', task });
-    toast(to.map((id) => (state.members[id] || {}).name).filter(Boolean).join(' · ') + '에게 바로 전달했어요 📨');
+    const names = (ids) => ids.map((id) => (state.members[id] || {}).name).filter(Boolean).join(' · ');
+    toast(rerouted.length
+      ? `네이버 일은 꼬붕이 담당이라 ${names(rerouted)} 대신 ${names(to)}에게 전달했어요 📨`
+      : names(to) + '에게 바로 전달했어요 📨');
   }
 }
 
