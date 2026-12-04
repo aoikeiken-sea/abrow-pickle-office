@@ -385,6 +385,19 @@
   .nl .nt b{display:block;font-size:13.5px;color:var(--espresso);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .nl .nt a{font-size:11px;color:var(--coffee);overflow-wrap:anywhere}
   .nl .nt small{display:block;font-size:10.5px;color:var(--muted)}
+  .nl{align-items:flex-start}
+  .nl.wait{border-color:#E8C98E;background:#FFF9EC}
+  .nl.rev{border-color:#E3C9A8}
+  .nl.ok{border-color:#C9DDD8;background:#F5FAF8}
+  .nl-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .nl-top b{display:inline !important}
+  .nl-st{font-size:10.5px;font-weight:700;color:var(--coffee);background:#F3E6D3;border-radius:999px;padding:1px 7px;white-space:nowrap}
+  .nl details{margin-top:4px;font-size:11.5px;color:var(--muted)}
+  .nl details summary{cursor:pointer}
+  .nl-pre{white-space:pre-wrap;background:var(--milk);border:1px solid var(--line);border-radius:9px;padding:6px 8px;margin-top:4px;color:var(--ink);font-size:12px}
+  .nl-note{font-size:11.5px;color:var(--coffee);margin-top:4px}
+  .nl-note.warn{color:#B4705F;font-weight:700}
+  .nl-act{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
   .notion-manual{margin-top:10px;font-size:12px;color:var(--muted)}
   .notion-manual summary{cursor:pointer}
 
@@ -697,8 +710,10 @@
       <!-- NOTION : 똥치의 '정보' 댓글용 노션 자료실 -->
       <section class="card" data-view="board" id="notionCard">
         <div class="card-head">
-          <h2>📎 노션 자료실</h2>
-          <span class="sub">인스타 "정보" 댓글에 보낼 링크 모음</span>
+          <h2>📎 정보 자료실</h2>
+          <span class="sub">똥치가 만들면 세아 님이 확인한 뒤에 배포해요</span>
+          <span class="spacer"></span>
+          <span class="pill" id="notionWait" style="display:none">🟡 확인 대기 <b>0</b></span>
         </div>
         <div class="card-body">
           <div class="add-row">
@@ -1134,10 +1149,45 @@ function applyOp(op) {
       state.tasks.push(Object.assign({}, k, { marks: Object.assign({}, k.marks || {}) }));
       break;
     }
-    case 'notion.add': {
+    /* 정보 자료 흐름: 똥치가 만든 초안(notion.draft) → 세아 확인(notion.approve / notion.revise) → 똥치 배포(notion.published)
+       세아가 직접 넣은 링크(notion.add)는 바로 '배포됨' */
+    case 'notion.add':
+    case 'notion.draft': {
       const n = op.item;
-      if (!n || !n.id || !n.url || !/^https:\/\//.test(String(n.url)) || state.notions.some((x) => x.id === n.id)) break;
-      state.notions.push({ id: String(n.id), title: String(n.title || '노션 자료'), url: String(n.url), by: n.by || '', ts: Number(n.ts) || Number(op.ts) || Date.now() });
+      if (!n || !n.id) break;
+      const url = /^https:\/\//.test(String(n.url || '')) ? String(n.url) : '';
+      if (op.t === 'notion.add' && !url) break;
+      const prev = state.notions.find((x) => x.id === String(n.id));
+      if (op.t === 'notion.add' && prev) break;
+      const item = Object.assign(prev || { id: String(n.id), history: [] }, {
+        title: String(n.title || (prev && prev.title) || '정보 자료'),
+        url: url || (prev && prev.url) || '',
+        caption: String(n.caption || (prev && prev.caption) || ''),
+        dm: String(n.dm || (prev && prev.dm) || ''),
+        by: n.by || (prev && prev.by) || '',
+        ts: Number(n.ts) || Number(op.ts) || Date.now(),
+        status: op.t === 'notion.add' ? 'published' : 'draft'
+      });
+      if (op.t === 'notion.draft') { item.note = ''; item.history.push({ s: 'draft', ts: item.ts }); }
+      if (!prev) state.notions.push(item);
+      break;
+    }
+    case 'notion.approve':
+    case 'notion.revise': {
+      const n = state.notions.find((x) => x.id === op.nid);
+      if (!n || op.by !== BOSS_ID) break;   // 승인·수정 요청은 세아만
+      n.status = op.t === 'notion.approve' ? 'approved' : 'revise';
+      n.note = op.t === 'notion.revise' ? String(op.note || '') : '';
+      (n.history = n.history || []).push({ s: n.status, ts: Number(op.ts) || Date.now() });
+      break;
+    }
+    case 'notion.published': {
+      const n = state.notions.find((x) => x.id === op.nid);
+      if (!n) break;
+      if (op.url && /^https:\/\//.test(String(op.url))) n.url = String(op.url);
+      n.unapproved = n.status !== 'approved' && n.status !== 'published';   // 확인 없이 배포됐으면 경고 표시
+      n.status = 'published';
+      (n.history = n.history || []).push({ s: 'published', ts: Number(op.ts) || Date.now() });
       break;
     }
     case 'notion.del':
@@ -1466,7 +1516,7 @@ const DUTIES = [
     /* 세아가 주제를 주면 노션 자료로 만들어 웹 공개 → 인스타 '정보' 댓글 단 사람에게 링크 보내기 */
     id: 'notion-guide', who: 'abrow', label: '주제 → 노션 자료 만들어 배포 (인스타 "정보" 댓글용)',
     keywords: ['노션', 'notion', '정보 댓글', '댓글 정보', "'정보'", '"정보"', '정보 dm', '댓글 이벤트', '자료집', '가이드 만들'],
-    brief: '주제로 노션 페이지를 만들어 웹에 공개(Share to web)하고, ① 노션 링크 ② 인스타 게시물 문구(끝에 "댓글에 \'정보\' 남겨 주시면 DM으로 노션 링크 보내드려요") ③ \'정보\' 댓글에 보낼 DM 문구를 채팅에 올려 주세요. 링크는 notion.add 이벤트로 노션 자료실에도 올려 주세요.'
+    brief: "주제로 노션 페이지와 인스타 게시물 문구, '정보' 댓글에 보낼 DM 문구를 만들어 주세요. 아직 웹 공개·인스타 업로드는 하지 말고, notion.draft { item:{ id, title, url(미리보기), caption, dm, by:'abrow' } } 로 올려 세아 님 확인을 받아 주세요. 세아 님이 승인(task duty notion-publish)하면 그때 배포하고 notion.published { nid, url } 를 보내 주세요."
   },
   {
     id: 'sns', who: 'abrow', label: '인스타·SNS 홍보 (게시물 문구·해시태그·릴스 아이디어)',
@@ -1906,38 +1956,93 @@ function renderVocab() {
     (done === words.length ? '<span class="cheer">오늘 목표 달성 🎉</span>' : '');
 }
 
-/* ---------- 📎 노션 자료실 ('정보' 댓글용 링크) ----------
-   똥치 봇이 t:'notion.add' { item:{ id, title, url, by:'abrow' } } 를 올리면 여기 쌓여요. */
+/* ---------- 📎 정보 자료실 (만들기 → 세아 확인 → 배포) ----------
+   ① 똥치가 t:'notion.draft' { item:{ id, title, url(미리보기), caption(인스타 문구), dm(DM 문구), by:'abrow' } } 로 초안을 올려요.
+   ② 세아가 ✅ 배포 승인(notion.approve) 또는 ✏️ 수정 요청(notion.revise)을 눌러요 → 똥치에게 task 로 바로 전달.
+   ③ 승인받은 뒤에만 똥치가 노션 웹 공개·인스타 업로드를 하고 t:'notion.published' { nid, url } 을 올려요. */
+const NOTION_STATUS = {
+  draft: { label: '🟡 확인 대기', cls: 'wait' },
+  revise: { label: '✏️ 수정 중', cls: 'rev' },
+  approved: { label: '✅ 승인 · 배포 대기', cls: 'ok' },
+  published: { label: '🚀 배포됨', cls: 'pub' }
+};
 function notionDm(n) {
+  if (n.dm) return n.dm.includes(n.url) || !n.url ? n.dm : n.dm + '\n👉 ' + n.url;
   return `안녕하세요! 댓글 남겨 주셔서 감사해요 🤎\n요청하신 "${n.title}" 자료 보내드려요 👉 ${n.url}\n궁금한 점은 편하게 DM 주세요 · A.BROW`;
 }
 function renderNotion() {
   const box = $('#notionList');
   if (!box) return;
+  const waiting = state.notions.filter((n) => n.status === 'draft').length;
+  const badge = $('#notionWait');
+  if (badge) { badge.style.display = waiting ? 'inline-flex' : 'none'; badge.querySelector('b').textContent = waiting; }
   if (!state.notions.length) {
-    box.innerHTML = '<div class="empty">아직 자료가 없어요. 주제를 적고 "똥치에게 맡기기"를 눌러 보세요.</div>';
+    box.innerHTML = '<div class="empty">아직 자료가 없어요. 주제를 적고 "똥치에게 맡기기"를 눌러 보세요. 똥치가 만들면 여기서 먼저 확인하고 배포해요.</div>';
     return;
   }
-  box.innerHTML = state.notions.slice().reverse().map((n) => {
-    const by = (state.members[n.by] || {}).name || '';
-    return `
-      <div class="nl" data-nid="${esc(n.id)}">
+  const boss = state.me === BOSS_ID;
+  const order = { draft: 0, revise: 1, approved: 2, published: 3 };
+  box.innerHTML = state.notions.slice()
+    .sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3) || (b.ts || 0) - (a.ts || 0))
+    .map((n) => {
+      const st = NOTION_STATUS[n.status] || NOTION_STATUS.published;
+      const by = (state.members[n.by] || {}).name || '';
+      const actions = [];
+      if (n.status === 'draft' && boss) {
+        actions.push('<button class="btn solid" data-act="approve">✅ 배포 승인</button>');
+        actions.push('<button class="btn" data-act="revise">✏️ 수정 요청</button>');
+      }
+      if (n.status === 'published' && n.url) actions.push('<button class="btn" data-act="dm" title="\'정보\' 댓글에 보낼 DM 문구 복사">💌 DM 복사</button>');
+      return `
+      <div class="nl ${st.cls}" data-nid="${esc(n.id)}">
         <div class="nt">
-          <b>${esc(n.title)}</b>
-          <a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.url)}</a>
+          <div class="nl-top"><span class="nl-st">${st.label}</span><b>${esc(n.title)}</b></div>
+          ${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${n.status === 'published' ? '' : '미리보기 · '}${esc(n.url)}</a>` : ''}
+          ${n.caption ? `<details><summary>📷 인스타 게시물 문구</summary><div class="nl-pre">${esc(n.caption)}</div></details>` : ''}
+          ${n.dm ? `<details><summary>💌 '정보' DM 문구</summary><div class="nl-pre">${esc(n.dm)}</div></details>` : ''}
+          ${n.status === 'revise' && n.note ? `<div class="nl-note">수정 요청: ${esc(n.note)}</div>` : ''}
+          ${n.unapproved ? '<div class="nl-note warn">⚠️ 세아 님 확인 없이 배포됐어요 — 똥치에게 확인해 주세요</div>' : ''}
           <small>${esc(by)}${by ? ' · ' : ''}${esc(fmtTime(n.ts))}</small>
+          ${actions.length ? `<div class="nl-act">${actions.join('')}</div>` : ''}
         </div>
-        <button class="btn" data-act="dm" title="'정보' 댓글에 보낼 DM 문구 복사">💌 DM 복사</button>
         <button class="del" data-act="del" aria-label="삭제">×</button>
       </div>`;
-  }).join('');
+    }).join('');
   box.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', async (e) => {
     const id = e.target.closest('.nl').dataset.nid;
     const n = state.notions.find((x) => x.id === id);
     if (!n) return;
-    if (b.dataset.act === 'del') { publish({ t: 'notion.del', nid: id }); return; }
-    try { await navigator.clipboard.writeText(notionDm(n)); toast('DM 문구를 복사했어요 · 인스타 DM에 붙여 넣으세요 💌'); }
-    catch (err) { window.prompt('아래 문구를 복사해 주세요', notionDm(n)); }
+    const act = b.dataset.act;
+    if (act === 'del') {
+      if (window.confirm(`"${n.title}" 자료를 자료실에서 지울까요?`)) publish({ t: 'notion.del', nid: id });
+      return;
+    }
+    if (act === 'dm') {
+      try { await navigator.clipboard.writeText(notionDm(n)); toast('DM 문구를 복사했어요 · 인스타 DM에 붙여 넣으세요 💌'); }
+      catch (err) { window.prompt('아래 문구를 복사해 주세요', notionDm(n)); }
+      return;
+    }
+    if (!officeUnlocked) { toast('먼저 비서실 잠금을 풀어 주세요 🔒'); return; }
+    if (state.me !== BOSS_ID) { toast('배포 확인은 세아 님만 할 수 있어요'); return; }
+    const ts = Date.now();
+    const mid = 'm' + uid();
+    if (act === 'approve') {
+      publish({ t: 'notion.approve', nid: id, by: BOSS_ID });
+      const text = `@똥치 ✅ "${n.title}" 확인했어요. 이제 배포해 주세요 (노션 웹 공개 + 인스타 업로드).`;
+      publish({ t: 'chat', m: { id: mid, who: BOSS_ID, text, ts } });
+      publish({ t: 'task', task: { id: 'k' + uid(), mid, from: BOSS_ID, to: ['abrow'], duty: 'notion-publish', ref: id, text, ts,
+        brief: '세아 님이 승인했어요. 노션 페이지를 웹에 공개하고 인스타에 올린 뒤 notion.published { nid, url } 를 보내 주세요.' } });
+      toast('승인했어요 · 똥치가 배포할게요 🚀');
+    } else {
+      const note = (window.prompt('똥치에게 어떻게 고쳐 달라고 할까요?', '') || '').trim();
+      if (!note) return;
+      publish({ t: 'notion.revise', nid: id, by: BOSS_ID, note });
+      const text = `@똥치 ✏️ "${n.title}" 수정 부탁해요: ${note}`;
+      publish({ t: 'chat', m: { id: mid, who: BOSS_ID, text, ts } });
+      publish({ t: 'task', task: { id: 'k' + uid(), mid, from: BOSS_ID, to: ['abrow'], duty: 'notion-revise', ref: id, text, ts,
+        brief: '고친 뒤 같은 id로 notion.draft 를 다시 올려 세아 님 확인을 받아 주세요. 아직 배포하면 안 돼요.' } });
+      toast('수정 요청을 똥치에게 보냈어요 ✏️');
+    }
   }));
 }
 $('#notionAsk').addEventListener('click', () => {

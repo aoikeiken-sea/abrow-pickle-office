@@ -100,6 +100,20 @@ const CONFIG = {
 - 자료실의 `💌 DM 복사`로 '정보' 댓글 단 분께 보낼 DM 문구를 복사합니다. 인스타 댓글 → DM 자동 발송은 인스타 쪽 자동화 도구(ManyChat 등)가 따로 필요합니다.
 - 루틴 업무는 `task.from = 'routine'`, `task.routine = 'mail-ads-9am'`, `task.day = 'YYYY-MM-DD'`가 붙습니다. 봇은 `task.id`로 중복을 걸러 주세요. 채팅 발신자는 `system`(비서실 알림)입니다.
 
+### ✅ 정보 자료는 세아 확인 후 배포 (2026-12-04)
+
+똥치는 정보 자료를 만들어도 **바로 공개·인스타 업로드하지 않고**, 세아 님 확인을 받은 뒤에만 배포합니다.
+
+```json
+{ "id": "…", "t": "notion.draft",     "ts": 0, "item": { "id": "g…", "title": "…", "url": "미리보기 링크", "caption": "인스타 문구", "dm": "'정보' DM 문구", "by": "abrow" } }
+{ "id": "…", "t": "notion.approve",   "ts": 0, "nid": "g…", "by": "sea" }
+{ "id": "…", "t": "notion.revise",    "ts": 0, "nid": "g…", "by": "sea", "note": "고칠 점" }
+{ "id": "…", "t": "notion.published", "ts": 0, "nid": "g…", "url": "공개 링크" }
+```
+
+- 승인·수정 요청은 `by: "sea"`일 때만 반영됩니다. 승인하면 똥치에게 `task.duty = 'notion-publish'`, 수정 요청이면 `'notion-revise'`(같은 id로 draft 다시 올리기)가 갑니다.
+- 승인 없이 `notion.published`가 오면 자료실에 ⚠️ 경고가 뜹니다. `💌 DM 복사`는 배포된 자료에만 나옵니다.
+
 ### 보안 메모 (2026-12-01 잠금)
 
 - **🔐 출입 목록 (2026-12-04 점검)** — 바깥에서 로그인 없이 · 가짜 토큰으로 DB를 읽기/쓰기 하면 전부 `Permission denied`(확인 완료).
