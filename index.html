@@ -365,6 +365,36 @@
   .note .del{position:absolute;top:6px;right:8px}
   .empty{color:var(--muted);font-size:12px;padding:10px 2px}
 
+  /* 똥치의 오늘의 영단어 */
+  .vocab-hint{margin:0 0 10px;font-size:11.5px;color:var(--muted)}
+  .vocab{display:flex;flex-direction:column;gap:7px}
+  .vw{
+    display:flex;gap:10px;align-items:center;background:#FFFDF8;border:1px solid var(--line);
+    border-radius:14px;padding:10px 12px;cursor:pointer;transition:.15s;
+  }
+  .vw:hover{border-color:var(--latte-soft);background:#FFFBF3}
+  .vw .num{
+    width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11.5px;font-weight:700;
+    background:#F3E6D3;color:var(--coffee);
+  }
+  .vw .body{flex:1;min-width:0}
+  .vw .en{font-family:'Jua',sans-serif;font-size:17px;color:var(--espresso);letter-spacing:.2px}
+  .vw .tap{font-size:10.5px;color:#C2AE96;margin-left:6px}
+  .vw .ko,.vw .ex{display:none}
+  .vw.open .ko{display:block;font-size:13px;color:var(--coffee);font-weight:700;margin-top:2px}
+  .vw.open .ex{display:block;font-size:12px;color:var(--muted);margin-top:2px;font-style:italic;overflow-wrap:anywhere}
+  .vw.open .tap{display:none}
+  .vw.done{background:#F6F8F1;border-color:#D6E3CB}
+  .vw.done .en{color:#5C7A4A}
+  .vw .vchk{
+    width:28px;height:28px;border-radius:9px;flex:none;border:1.6px solid var(--latte-soft);background:var(--milk);
+    cursor:pointer;font-size:14px;color:transparent;display:grid;place-items:center;transition:.15s;
+  }
+  .vw.done .vchk{background:#7E9B6A;border-color:#7E9B6A;color:#fff}
+  .vocab-foot{margin-top:10px;font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+  .vocab-foot b{color:var(--espresso)}
+  .vocab-foot .cheer{color:#5C7A4A;font-weight:700}
+
   /* modal */
   .modal-bg{
     position:fixed;inset:0;background:rgba(59,43,29,.34);backdrop-filter:blur(3px);
@@ -614,6 +644,21 @@
         </div>
       </section>
 
+      <!-- VOCAB : 똥치의 하루 영단어 5개 -->
+      <section class="card" data-view="board" id="vocabCard">
+        <div class="card-head">
+          <h2>📚 똥치의 오늘의 영단어</h2>
+          <span class="sub" id="vocabDate"></span>
+          <span class="spacer"></span>
+          <span class="pill">✅ <b id="vocabDone">0</b>/<b id="vocabTotal">5</b> 외움</span>
+        </div>
+        <div class="card-body">
+          <p class="vocab-hint">단어를 누르면 뜻과 예문이 보여요. 외웠으면 오른쪽 ✓ 를 눌러 주세요.</p>
+          <div class="vocab" id="vocabList"></div>
+          <div class="vocab-foot" id="vocabFoot"></div>
+        </div>
+      </section>
+
       <!-- BOARD -->
       <section class="card" data-view="board">
         <div class="card-head">
@@ -725,7 +770,7 @@ const EMOJIS = ['☕', '🍪', '🥐', '🍰', '🍵', '🌿', '🕯️', '🧸'
 const SEED_MEMBERS = [
   { id: 'sea',   name: '세아', handle: '@세아', emoji: '👑', role: '대표',             zone: 'desk',      status: '상담 중' },
   { id: 'peach', name: '피치', handle: '@피치', emoji: '🍑', role: '피클 · 총괄 비서', zone: 'desk',      status: '대기 중' },
-  { id: 'abrow', name: '똥치', handle: '@똥치', emoji: '✏️', role: '피클 · 샵 비서',   zone: 'treatment', status: '작업 중' },
+  { id: 'abrow', name: '똥치', handle: '@똥치', emoji: '✏️', role: '피클 · 샵 비서 · 하루 영단어 5개', zone: 'treatment', status: '작업 중' },
   { id: 'vooy',  name: '부이', handle: '@부이', emoji: '🫧', role: '일상 AI 에이전트',  zone: 'desk',      status: '대기 중' },
   { id: 'kkobung', name: '꼬붕이', handle: '@꼬붕이', emoji: '🐥', role: '피클 · 네이버 전담 · 스마트플레이스 주간 실적 · 메일 광고 정리', zone: 'counter', status: '대기 중' }
 ];
@@ -746,6 +791,8 @@ const state = {
   todos: [],
   notes: [],
   tasks: [],
+  vocab: {},       // { 'YYYY-MM-DD': { word: true } } 외운 단어 체크
+  vocabSets: {},   // { 'YYYY-MM-DD': [{w,m,ex}] } 똥치 봇이 직접 고른 그날 단어
   me: localStorage.getItem(CONFIG.storeKey + '_me') || 'sea',
   applied: new Set(),
   connected: false
@@ -1015,6 +1062,20 @@ function applyOp(op) {
       state.tasks.push(Object.assign({}, k, { marks: Object.assign({}, k.marks || {}) }));
       break;
     }
+    case 'vocab.check': {
+      if (!op.day || !op.w) break;
+      const day = state.vocab[op.day] || (state.vocab[op.day] = {});
+      if (op.on) day[op.w] = true; else delete day[op.w];
+      break;
+    }
+    case 'vocab.set': {
+      if (!op.day || !Array.isArray(op.words)) break;
+      state.vocabSets[op.day] = op.words
+        .filter((x) => x && x.w)
+        .map((x) => ({ w: String(x.w), m: String(x.m || ''), ex: String(x.ex || '') }))
+        .slice(0, 10);
+      break;
+    }
     case 'task.ack':
     case 'task.done': {
       /* 봇이 접수(task.ack)·완료(task.done)를 알리면 말풍선 아래 표시가 바뀐다 */
@@ -1048,6 +1109,7 @@ function save() {
     localStorage.setItem(CONFIG.storeKey, JSON.stringify({
       members: state.members, order: state.order, messages: state.messages,
       todos: state.todos, notes: state.notes, tasks: state.tasks.slice(-200),
+      vocab: state.vocab, vocabSets: state.vocabSets,
       applied: Array.from(state.applied).slice(-500)
     }));
   } catch (e) {}
@@ -1065,6 +1127,8 @@ function restore() {
     state.todos = d.todos || [];
     state.notes = d.notes || [];
     state.tasks = d.tasks || [];
+    state.vocab = d.vocab || {};
+    state.vocabSets = d.vocabSets || {};
     (d.applied || []).forEach((id) => state.applied.add(id));
     return true;
   } catch (e) { return false; }
@@ -1077,7 +1141,7 @@ function seed() {
 /* 기존 캐시 정리: 에이브로우 → 똥치 이름 변경, 기본 멤버에서 '새 피클' 제거 */
 function migrateMembers() {
   const a = state.members.abrow;
-  if (a) { a.name = '똥치'; a.handle = '@똥치'; }
+  if (a) { a.name = '똥치'; a.handle = '@똥치'; if (a.role === '피클 · 샵 비서') a.role = '피클 · 샵 비서 · 하루 영단어 5개'; }
   const kb = state.members.kkobung;
   if (kb && (kb.role === '피클 · 심부름 담당' || kb.role === '피클 · 스마트플레이스 주간 실적 · 메일 광고 정리')) kb.role = '피클 · 네이버 전담 · 스마트플레이스 주간 실적 · 메일 광고 정리';
   // 새 피클(newbie)은 기본 멤버에서 빠졌어요 — 필요하면 ＋ 피클 초대로 추가
@@ -1305,6 +1369,11 @@ const DUTIES = [
       '카카오톡 메일', '카톡 메일', '다음메일', '다음 메일', '광고 메일', '광고메일', '메일 광고', '메일광고', '메일 정리', '스팸']
   },
   {
+    /* 2026-12-04: 똥치는 신조어 작업을 빼고 하루 영단어 5개 담당 */
+    id: 'english-words', who: 'abrow', label: '하루 영단어 5개 (신조어 작업 중단)',
+    keywords: ['영단어', '영어 단어', '영어단어', '단어 외우', '단어 공부', '오늘의 단어', 'vocab']
+  },
+  {
     /* 2026-12-04: 네이버가 피클(피치·똥치) 접근을 막아서 네이버 일은 전부 꼬붕이 몫 */
     id: 'naver', who: 'kkobung', label: '네이버 관련 모든 일 (피클 접근 차단)',
     keywords: ['네이버', 'naver', '스마트플레이스', '스마트 플레이스', '플레이스', '톡톡', '블로그', '지식인', 'n예약', 'n페이']
@@ -1454,7 +1523,236 @@ function renderNotes() {
   });
 }
 
-function renderAll() { renderMap(); renderChat(); renderTodos(); renderNotes(); }
+/* ---------- 📚 똥치의 오늘의 영단어 (하루 5개) ----------
+   2026-12-04부터 하루 5개씩 아래 목록을 차례로 보여 줘요 (30일치 · 다 돌면 처음부터 복습).
+   똥치 봇이 t:'vocab.set' { day:'YYYY-MM-DD', words:[{w,m,ex}] } 를 보내면 그날 단어를 그걸로 바꿔요.
+   ✓ 체크는 t:'vocab.check' { day, w, on } 으로 저장돼서 모든 기기에 같이 보여요. */
+const VOCAB_PER_DAY = 5;
+const VOCAB_START = '2026-12-04';
+const VOCAB = `appointment|예약|I'd like to book an appointment.
+eyebrow|눈썹|Your eyebrows look natural.
+customer|고객|The customer is always welcome here.
+schedule|일정|Let me check my schedule.
+available|시간이 되는, 이용 가능한|Are you available tomorrow?
+confirm|확인하다|Please confirm your booking.
+cancel|취소하다|I need to cancel my appointment.
+reschedule|일정을 바꾸다|Can we reschedule to Friday?
+deposit|예약금|A small deposit is required.
+refund|환불|You can get a full refund.
+retouch|리터치, 보완 시술|Come back in four weeks for a retouch.
+natural|자연스러운|I want a natural look.
+shape|모양|This shape suits your face.
+thickness|두께|We can adjust the thickness.
+prefer|더 좋아하다|I prefer a softer look.
+consultation|상담|The first consultation is free.
+recommend|추천하다|I recommend a softer shape.
+suit|어울리다|This style suits you.
+shade|색조, 톤|This shade matches your hair.
+adjust|조절하다|We can adjust the color.
+heal|낫다, 회복되다|It takes about a week to heal.
+aftercare|사후 관리|Please follow the aftercare guide.
+avoid|피하다|Avoid water for two days.
+sensitive|민감한|Do you have sensitive skin?
+allergy|알레르기|Do you have any allergies?
+review|후기|Thank you for the lovely review.
+satisfied|만족한|I'm very satisfied with the result.
+result|결과|The result looks great.
+expect|기대하다, 예상하다|What do you expect from today?
+recover|회복하다|You will recover quickly.
+price|가격|What is the price?
+discount|할인|We offer a 10% discount.
+promotion|프로모션, 행사|The December promotion starts today.
+include|포함하다|The price includes one retouch.
+payment|결제|We accept card payment.
+receipt|영수증|Here is your receipt.
+cash|현금|Will you pay in cash?
+total|합계|The total is 200,000 won.
+cost|비용이 들다|How much does it cost?
+free|무료의|Parking is free.
+late|늦은|Sorry, I'm running late.
+early|일찍|Please come ten minutes early.
+wait|기다리다|Please wait a moment.
+arrive|도착하다|What time will you arrive?
+location|위치|Our location is near the station.
+direction|방향, 길 안내|Can you give me directions?
+parking|주차|Is parking available?
+floor|층|We are on the third floor.
+entrance|입구|The entrance is on the left.
+nearby|근처에|There is a cafe nearby.
+message|메시지|I'll send you a message.
+reply|답장하다|Thanks for your quick reply.
+contact|연락하다|Feel free to contact us.
+inquiry|문의|Thank you for your inquiry.
+reminder|알림, 리마인더|This is a reminder for tomorrow.
+busy|바쁜|It's a busy day today.
+weekend|주말|We are open on weekends.
+holiday|휴일|We are closed on the holiday.
+open|영업 중인, 열다|We open at 10 a.m.
+closed|문 닫은|We are closed on Mondays.
+experience|경험|We have ten years of experience.
+professional|전문가, 전문적인|She is a true professional.
+skill|기술, 솜씨|Her skill is amazing.
+careful|조심하는, 꼼꼼한|We are careful with every detail.
+detail|세부 사항|Every detail matters.
+comfortable|편안한|Are you comfortable?
+pain|통증|You may feel a little pain.
+numb|감각이 없는|The cream will make it numb.
+relax|긴장을 풀다|Just relax and breathe.
+gentle|부드러운, 순한|We will be gentle.
+improve|개선하다|We always try to improve.
+feedback|의견, 피드백|Your feedback helps us.
+quality|품질|We care about quality.
+service|서비스|Thank you for using our service.
+loyal|충성스러운, 단골의|We have many loyal customers.
+revenue|매출|Our revenue grew this month.
+profit|이익|Profit is revenue minus costs.
+increase|증가하다|Bookings increased by 20%.
+decrease|감소하다|Cancellations decreased this week.
+weekly|매주의|Here is the weekly report.
+monthly|매달의|We check the monthly sales.
+report|보고서|Please send me the report.
+analyze|분석하다|Let's analyze the data.
+trend|추세, 유행|This style is a big trend.
+goal|목표|Our goal is 100 bookings.
+advertise|광고하다|We advertise on Instagram.
+post|게시물, 올리다|I'll post a new photo today.
+follower|팔로워|We have 5,000 followers.
+content|콘텐츠, 내용|Good content brings customers.
+brand|브랜드|Our brand is calm and natural.
+launch|출시하다|We will launch a new menu.
+event|행사|Join our opening event.
+limited|한정된|This offer is limited.
+special|특별한|We have a special gift for you.
+gift|선물|Here is a small gift.
+grateful|고마워하는|I'm grateful for your support.
+appreciate|감사하다|I appreciate your help.
+apologize|사과하다|I apologize for the delay.
+delay|지연|Sorry for the delay.
+understand|이해하다|Thank you for understanding.
+decide|결정하다|Take your time to decide.
+choose|고르다|You can choose your color.
+option|선택지|There are three options.
+compare|비교하다|Let's compare the two styles.
+difference|차이|Can you see the difference?
+maintain|유지하다|Regular care helps maintain the color.
+last|지속되다|It lasts about a year.
+fade|바래다, 흐려지다|The color will fade slowly.
+touch-up|간단한 수정, 보정|A touch-up keeps it fresh.
+regular|정기적인, 단골의|Regular care is important.
+clean|깨끗한|Keep the area clean.
+dry|마른, 건조한|Keep it dry for a week.
+apply|바르다|Apply the cream twice a day.
+ointment|연고|Use this ointment after washing.
+gently|부드럽게|Wash your face gently.
+hygiene|위생|We follow strict hygiene rules.
+sterilize|소독하다|All tools are sterilized.
+disposable|일회용의|We use disposable needles.
+safe|안전한|The process is safe.
+certified|자격증이 있는|Our artists are certified.
+tired|피곤한|You look tired today.
+energy|에너지, 기운|Coffee gives me energy.
+rest|휴식|Take some rest.
+healthy|건강한|Eat healthy food.
+routine|일과, 루틴|My morning routine is simple.
+plan|계획|What is your plan today?
+prepare|준비하다|Let's prepare for tomorrow.
+finish|끝내다|I'll finish it by noon.
+deadline|마감일|The deadline is Friday.
+priority|우선순위|Safety is our top priority.
+manage|관리하다|She manages the shop.
+staff|직원|Our staff are friendly.
+team|팀|We are a small team.
+support|지원하다, 돕다|We support each other.
+role|역할|What is your role?
+welcome|환영하다|Welcome to A.BROW!
+friendly|친절한|Everyone here is friendly.
+atmosphere|분위기|I love the cozy atmosphere.
+cozy|아늑한|The room is warm and cozy.
+visit|방문하다|Thank you for visiting.
+return|돌아오다, 다시 오다|We hope you return soon.
+first time|처음|Is this your first time?
+recommendation|추천|Thanks for the recommendation.
+introduce|소개하다|Let me introduce our menu.
+confidence|자신감|Good brows give you confidence.
+beautiful|아름다운|You look beautiful.
+change|변화|What a nice change!
+look|모습, 스타일|I love your new look.
+smile|미소|Your smile says it all.
+polite|예의 바른, 공손한|Our staff are always polite.`.split('\n').map((l) => { const [w, m, ex] = l.split('|'); return { w, m, ex }; });
+
+function vocabDayIndex(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  const [sy, sm, sd] = VOCAB_START.split('-').map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(sy, sm - 1, sd)) / 86400000);
+}
+function vocabFor(key) {
+  const custom = state.vocabSets[key];
+  if (Array.isArray(custom) && custom.length) return custom.slice(0, 10);
+  const days = Math.max(1, Math.floor(VOCAB.length / VOCAB_PER_DAY));
+  const i = ((vocabDayIndex(key) % days) + days) % days;
+  return VOCAB.slice(i * VOCAB_PER_DAY, i * VOCAB_PER_DAY + VOCAB_PER_DAY);
+}
+function vocabDoneCount(key) {
+  const marks = state.vocab[key] || {};
+  return vocabFor(key).filter((x) => marks[x.w]).length;
+}
+const vocabOpen = new Set();
+
+function renderVocab() {
+  const list = $('#vocabList');
+  if (!list) return;
+  const today = tzParts(Date.now());
+  const key = today.key;
+  const words = vocabFor(key);
+  const marks = state.vocab[key] || {};
+  $('#vocabDate').textContent = `${today.mo}/${today.da} (${today.wd}) · ${vocabDayIndex(key) + 1}일째`;
+  list.innerHTML = words.map((x, i) => `
+    <div class="vw ${marks[x.w] ? 'done' : ''} ${vocabOpen.has(key + x.w) ? 'open' : ''}" data-w="${esc(x.w)}">
+      <span class="num">${i + 1}</span>
+      <div class="body">
+        <div class="en">${esc(x.w)}<span class="tap">눌러서 뜻 보기</span></div>
+        <div class="ko">${esc(x.m || '')}</div>
+        ${x.ex ? `<div class="ex">${esc(x.ex)}</div>` : ''}
+      </div>
+      <button class="vchk" data-act="vchk" aria-label="${esc(x.w)} 외웠어요">✓</button>
+    </div>`).join('');
+  list.querySelectorAll('.vw').forEach((row) => {
+    row.addEventListener('click', (e) => {
+      const w = row.dataset.w;
+      if (e.target.closest('[data-act=vchk]')) {
+        if (!officeUnlocked) { toast('먼저 비서실 잠금을 풀어 주세요 🔒'); return; }
+        const on = !(state.vocab[key] || {})[w];
+        publish({ t: 'vocab.check', day: key, w, on });
+        if (on && vocabDoneCount(key) === words.length) toast('오늘 영단어 5개 다 외웠어요! 🎉 똥치가 칭찬해요 🐶');
+        return;
+      }
+      const id = key + w;
+      if (vocabOpen.has(id)) vocabOpen.delete(id); else vocabOpen.add(id);
+      row.classList.toggle('open');
+    });
+  });
+
+  const done = vocabDoneCount(key);
+  $('#vocabDone').textContent = done;
+  $('#vocabTotal').textContent = words.length;
+  /* 연속 기록: 오늘(다 외웠으면) 또는 어제부터 거꾸로 5개 다 외운 날 수 */
+  let streak = 0;
+  let t = Date.now();
+  if (done < words.length) t -= 86400000;
+  for (let n = 0; n < 400; n++) {
+    const k = tzParts(t).key;
+    if (vocabDayIndex(k) < 0) break;
+    const ws = vocabFor(k);
+    if (!ws.length || vocabDoneCount(k) < ws.length) break;
+    streak += 1; t -= 86400000;
+  }
+  const total = Object.values(state.vocab).reduce((s, m) => s + Object.values(m || {}).filter(Boolean).length, 0);
+  $('#vocabFoot').innerHTML =
+    `<span>🔥 연속 <b>${streak}</b>일</span><span>📒 지금까지 외운 단어 <b>${total}</b>개</span>` +
+    (done === words.length ? '<span class="cheer">오늘 목표 달성 🎉</span>' : '');
+}
+
+function renderAll() { renderMap(); renderChat(); renderTodos(); renderNotes(); renderVocab(); }
 
 /* ---------- 발행 ---------- */
 async function publish(op) {
