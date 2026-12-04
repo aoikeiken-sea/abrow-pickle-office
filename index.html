@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>☕ A.BROW × PICKLE 카페 라운지</title>
-<meta name="description" content="에이브로우 뷰티 스튜디오의 피클 카페 라운지 비서실 — 라운지 맵, 실시간 대화, 공동 할 일 보드" />
+<meta name="description" content="에이브로우 뷰티 스튜디오의 피클 카페 라운지 비서실 — 피치와 아이들 놀이터 맵, 실시간 대화, 공동 할 일 보드" />
 <meta property="og:title" content="☕ A.BROW × PICKLE 카페 라운지" />
 <meta property="og:description" content="천안 에이브로우 스튜디오의 피클 카페 라운지 비서실" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23F3E8D8'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%E2%98%95%3C/text%3E%3C/svg%3E" />
@@ -286,6 +286,15 @@
   }
   .day-divider.today .lbl{color:var(--coffee);border-color:var(--latte-soft);background:#FBF3E7}
   .mention{background:#F1E3CE;color:#6B4523;border-radius:6px;padding:0 4px;font-weight:700}
+  .relay{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+  .msg.mine .relay{justify-content:flex-end}
+  .relay .rc{
+    display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:var(--muted);
+    background:var(--milk);border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap;
+  }
+  .relay .rc.ack{color:#5E7F78;border-color:#C9DDD8;background:#F3F8F6}
+  .relay .rc.replied{color:var(--coffee);border-color:var(--latte-soft);background:#FBF3E7}
+  .relay .rc.done{color:#5C7A4A;border-color:#CFE0C3;background:#F3F8EE;font-weight:700}
   .chat-empty{color:var(--muted);font-size:12.5px;text-align:center;padding:26px 10px}
 
   .composer{border-top:1px solid var(--line);padding:10px 12px 12px;background:var(--milk);position:relative}
@@ -569,7 +578,7 @@
       <!-- OFFICE MAP -->
       <section class="card active view-clay" data-view="office" id="officeCard">
         <div class="card-head">
-          <h2>🧸 카페 라운지 맵</h2>
+          <h2>🧸 피치와 아이들</h2>
           <span class="sub">피클을 눌러 자리·상태 바꾸기</span>
           <span class="spacer"></span>
           <button class="btn" id="inviteBtn">＋ 피클 초대</button>
@@ -587,14 +596,14 @@
           </div>
 
           <div class="clay-hero">
-            <span class="kicker">🧸 A.BROW 비서실</span>
-            <h3>세아 님, 피클 <b id="heroCount">4</b>명이 라운지에 있어요</h3>
-            <p>방마다 피클이 일하고 있어요. 캐릭터나 구역을 눌러 보세요.</p>
+            <span class="kicker">🛝 피치와 아이들 놀이터</span>
+            <h3>세아 님, 피클 <b id="heroCount">4</b>명이 놀이터에 있어요</h3>
+            <p>놀이터 곳곳에서 아이들이 일하고 있어요. 캐릭터나 구역을 눌러 보세요.</p>
           </div>
 
           <div class="clay-view">
             <div class="clay-stage">
-              <img class="map-bg" src="assets/cafe-lounge-map.png?v=1" alt="A.BROW 카페 라운지 3D 클레이 미니어처 맵" />
+              <img class="map-bg" src="assets/playground-map.png?v=1" alt="피치와 아이들 3D 클레이 놀이터 맵" />
               <div class="clay-layer" id="clayLayer"></div>
             </div>
           </div>
@@ -694,18 +703,18 @@ const CONFIG = {
 let officeUnlocked = false;
 
 const ZONES = [
-  { id: 'counter',   name: '에스프레소 바',   emoji: '☕', hint: '접수·브리핑' },
-  { id: 'treatment', name: '창가 작업 테이블', emoji: '🪟', hint: '집중 업무' },
-  { id: 'lounge',    name: '소파 라운지',     emoji: '🛋️', hint: '휴게·수다' },
-  { id: 'desk',      name: '테라스 미팅석',   emoji: '🌿', hint: '회의·일정' }
+  { id: 'counter',   name: '미끄럼틀',     emoji: '🛝', hint: '접수·브리핑' },
+  { id: 'treatment', name: '그네',         emoji: '🌿', hint: '집중 업무' },
+  { id: 'lounge',    name: '흔들목마 매트', emoji: '🐴', hint: '휴게·수다' },
+  { id: 'desk',      name: '모래놀이터',   emoji: '🏖️', hint: '회의·일정' }
 ];
 /* 클레이 그림 맵 좌표 (% · 그림 기준)
    label = 구역 이름표 위치, slots = 캐릭터 발 위치(여러 명이면 순서대로) */
 const CLAY_POS = {
-  counter:   { label: [25, 15], slots: [[41, 54], [48, 61], [34, 48], [45, 68], [53, 50]] },
-  treatment: { label: [78, 21], slots: [[67, 54], [72, 60], [60, 48], [70, 66], [75, 49]] },
-  lounge:    { label: [80, 85], slots: [[59, 74], [66, 80], [51, 68], [71, 76], [76, 85]] },
-  desk:      { label: [21, 53], slots: [[33, 75], [40, 68], [26, 80], [45, 72], [48, 79]] }
+  counter:   { label: [30, 13], slots: [[53, 47], [59, 51], [48, 57], [56, 57], [62, 45]] },
+  treatment: { label: [80, 21], slots: [[72, 51], [80, 55], [66, 55], [86, 60], [75, 59]] },
+  lounge:    { label: [81, 90], slots: [[63, 72], [75, 75], [57, 66], [82, 68], [69, 80]] },
+  desk:      { label: [16, 60], slots: [[27, 77], [35, 73], [20, 73], [40, 82], [30, 86]] }
 };
 const CLAY_ART = { sea: 'clay-sea', peach: 'clay-peach', abrow: 'clay-abrow', vooy: 'clay-vooy', kkobung: 'clay-kkobung' };
 const CLAY_GUEST = 'clay-newbie';   // 초대된 새 피클의 기본 클레이 캐릭터
@@ -736,6 +745,7 @@ const state = {
   messages: [],
   todos: [],
   notes: [],
+  tasks: [],
   me: localStorage.getItem(CONFIG.storeKey + '_me') || 'sea',
   applied: new Set(),
   connected: false
@@ -998,6 +1008,23 @@ function applyOp(op) {
     case 'note.del':
       state.notes = state.notes.filter((x) => x.id !== op.nid);
       break;
+    case 'task': {
+      /* 세아 → 아이들(AI 봇) 업무 전달 */
+      const k = op.task;
+      if (!k || !k.id || state.tasks.some((x) => x.id === k.id)) break;
+      state.tasks.push(Object.assign({}, k, { marks: Object.assign({}, k.marks || {}) }));
+      break;
+    }
+    case 'task.ack':
+    case 'task.done': {
+      /* 봇이 접수(task.ack)·완료(task.done)를 알리면 말풍선 아래 표시가 바뀐다 */
+      const k = state.tasks.find((x) => x.id === op.kid);
+      if (!k || !op.who) break;
+      k.marks = k.marks || {};
+      if (op.t === 'task.done') k.marks[op.who] = 'done';
+      else if (k.marks[op.who] !== 'done') k.marks[op.who] = 'ack';
+      break;
+    }
     case 'presence': {
       const m = state.members[op.mid];
       if (m) { if (op.zone) m.zone = op.zone; if (op.status) m.status = op.status; }
@@ -1020,7 +1047,7 @@ function save() {
   try {
     localStorage.setItem(CONFIG.storeKey, JSON.stringify({
       members: state.members, order: state.order, messages: state.messages,
-      todos: state.todos, notes: state.notes,
+      todos: state.todos, notes: state.notes, tasks: state.tasks.slice(-200),
       applied: Array.from(state.applied).slice(-500)
     }));
   } catch (e) {}
@@ -1037,6 +1064,7 @@ function restore() {
     state.messages = d.messages || [];
     state.todos = d.todos || [];
     state.notes = d.notes || [];
+    state.tasks = d.tasks || [];
     (d.applied || []).forEach((id) => state.applied.add(id));
     return true;
   } catch (e) { return false; }
@@ -1093,7 +1121,7 @@ function renderMap() {
       <div class="zone ${z.id}" data-zone="${z.id}">
         <div class="zone-label">${z.emoji} ${z.name} <em>${z.hint}</em></div>
         <div class="people">${inZone}</div>
-        <div class="zone-floor">A.BROW CAFE LOUNGE</div>
+        <div class="zone-floor">PEACH &amp; KIDS PLAYGROUND</div>
       </div>`;
   }).join('');
   $('#memberCount').textContent = memberList().filter((m) => m.status !== '자리 비움' && m.status !== '외출').length;
@@ -1255,6 +1283,40 @@ function chatScrollToBottom(instant) {
   });
 }
 
+/* ---------- 📨 세아 → 아이들(AI 봇) 업무 전달 ----------
+   세아가 채팅하면 멘션된 아이들에게 'task' 이벤트를 함께 보내요.
+   멘션이 없으면 총괄 비서 피치에게, @모두 · @아이들 이면 전원에게 갑니다.
+   봇은 ops 스트림에서 t:'task' 중 to 에 자기 id가 있는 것을 받아 바로 수행하고,
+   t:'task.ack'(접수) · t:'task.done'(완료) 를 보내면 말풍선 아래 표시가 바뀌어요. */
+const BOSS_ID = 'sea';
+const ROUTER_BOT = 'peach';
+const ALL_HANDLES = ['@모두', '@전체', '@다들', '@아이들'];
+
+function botMembers() { return memberList().filter((m) => m.id !== BOSS_ID); }
+function relayTargets(text) {
+  const bots = botMembers();
+  if (ALL_HANDLES.some((h) => text.includes(h))) return bots.map((m) => m.id);
+  return bots.filter((m) => m.handle && text.includes(m.handle)).map((m) => m.id);
+}
+function relayState(task, who) {
+  const mk = (task.marks || {})[who];
+  if (mk === 'done') return 'done';
+  if (mk === 'ack') return 'ack';
+  if (state.messages.some((x) => x && x.who === who && Number(x.ts) > Number(task.ts))) return 'replied';
+  return 'sent';
+}
+const RELAY_LABEL = { sent: '📨 전달됨', ack: '👀 확인', replied: '💬 답장', done: '✅ 완료' };
+function relayHtml(m) {
+  const task = state.tasks.find((k) => k && k.mid === m.id);
+  if (!task || !Array.isArray(task.to) || !task.to.length) return '';
+  return `<div class="relay">${task.to.map((id) => {
+    const who = state.members[id];
+    if (!who) return '';
+    const st = relayState(task, id);
+    return `<span class="rc ${st}" title="${esc(who.name)} · ${RELAY_LABEL[st]}">${who.emoji || ''} ${esc(who.name)} ${RELAY_LABEL[st]}</span>`;
+  }).join('')}</div>`;
+}
+
 function renderChat(follow) {
   const box = $('#messages');
   const stick = follow === 'force' ? true : (follow === 'keep' ? chatFollow : chatNearBottom(box));
@@ -1282,6 +1344,7 @@ function renderChat(follow) {
           <div>
             <div class="meta"><b>${esc(who.name)}</b> <span>${esc(who.handle || '')}</span> <span class="tm">· ${fmtTime(m.ts)}</span></div>
             <div class="bubble">${linkify(m.text)}</div>
+            ${relayHtml(m)}
           </div>
         </div>`);
     });
@@ -1453,7 +1516,8 @@ function renderMentionBox() {
   const cur = currentMention();
   const box = $('#mentionBox');
   if (!cur) { box.classList.remove('show'); mentionOpen = false; return; }
-  const list = memberList().filter((m) => m.handle.replace('@', '').includes(cur.q));
+  const everyone = { id: '_all', name: '모두', handle: '@모두', emoji: '📣', role: '아이들 전원에게 전달' };
+  const list = memberList().concat(everyone).filter((m) => m.handle.replace('@', '').includes(cur.q));
   if (!list.length) { box.classList.remove('show'); mentionOpen = false; return; }
   mentionEnderIdx = 0;
   box.innerHTML = list.map((m, i) =>
@@ -1502,7 +1566,24 @@ function sendMessage() {
   if (!text) return;
   msgInput.value = '';
   msgInput.style.height = 'auto';
-  publish({ t: 'chat', m: { id: 'm' + uid(), who: state.me, text, ts: Date.now() } });
+  const ts = Date.now();
+  const mid = 'm' + uid();
+  if (state.me !== BOSS_ID) {
+    publish({ t: 'chat', m: { id: mid, who: state.me, text, ts } });
+    return;
+  }
+  /* 세아가 말하면 해당 아이들에게 바로 전달 (멘션이 없으면 총괄 비서 피치에게) */
+  let to = relayTargets(text);
+  let body = text;
+  if (!to.length && state.members[ROUTER_BOT]) {
+    to = [ROUTER_BOT];
+    body = state.members[ROUTER_BOT].handle + ' ' + text;
+  }
+  publish({ t: 'chat', m: { id: mid, who: state.me, text: body, ts } });
+  if (to.length) {
+    publish({ t: 'task', task: { id: 'k' + uid(), mid, from: BOSS_ID, to, text: body, ts } });
+    toast(to.map((id) => (state.members[id] || {}).name).filter(Boolean).join(' · ') + '에게 바로 전달했어요 📨');
+  }
 }
 
 $('#sendBtn').addEventListener('click', sendMessage);
