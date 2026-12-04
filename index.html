@@ -978,6 +978,10 @@ function applyOp(op) {
       state.messages.sort((a, b) => (a.ts || 0) - (b.ts || 0) || String(a.id || '').localeCompare(String(b.id || '')));
       break;
     }
+    case 'chat.del': {
+      state.messages = state.messages.filter((x) => !x || x.id !== op.mid);
+      break;
+    }
     case 'todo.add':
       if (!state.todos.some((t) => t.id === op.todo.id)) state.todos.push(op.todo);
       break;
@@ -1273,7 +1277,7 @@ function renderChat(follow) {
       const who = state.members[m.who] || { name: '알 수 없음', emoji: '❔', handle: '' };
       const mentioned = myHandle && m.text.includes(myHandle);
       parts.push(`
-        <div class="msg ${m.who === state.me ? 'mine' : ''} ${mentioned ? 'mentioned' : ''}">
+        <div class="msg ${m.who === state.me ? 'mine' : ''} ${mentioned ? 'mentioned' : ''}" data-mid="${esc(m.id || '')}">
           ${avatarOf(who)}
           <div>
             <div class="meta"><b>${esc(who.name)}</b> <span>${esc(who.handle || '')}</span> <span class="tm">· ${fmtTime(m.ts)}</span></div>
