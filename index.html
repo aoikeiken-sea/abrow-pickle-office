@@ -298,6 +298,10 @@
   .chat-empty{color:var(--muted);font-size:12.5px;text-align:center;padding:26px 10px}
 
   .composer{border-top:1px solid var(--line);padding:10px 12px 12px;background:var(--milk);position:relative}
+  .recv{display:none;font-size:11.5px;color:var(--muted);margin:0 0 7px;align-items:center;gap:5px;flex-wrap:wrap}
+  .recv.show{display:flex}
+  .recv .rcv{background:#FBF3E7;border:1px solid var(--latte-soft);color:var(--espresso);font-weight:700;border-radius:999px;padding:1px 8px}
+  .recv small{font-size:10.5px;color:var(--muted)}
   .who-pick{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
   .who-pick button{
     border:1px solid var(--line);background:var(--milk);border-radius:999px;padding:4px 10px;font-family:inherit;
@@ -779,6 +783,7 @@
           <div class="composer">
             <div class="mentions" id="mentionBox"></div>
             <div class="who-pick" id="whoPick"></div>
+            <div class="recv" id="recvBar" aria-live="polite"></div>
             <div class="input-row">
               <textarea id="msgInput" rows="1" placeholder="@피치 처럼 멘션해서 지시해 보세요"></textarea>
               <button class="send" id="sendBtn" aria-label="보내기">↑</button>
@@ -2080,7 +2085,7 @@ function renderCrew() {
   }).join('');
 }
 
-function renderAll() { renderMap(); renderChat(); renderTodos(); renderNotes(); renderVocab(); renderCrew(); renderNotion(); }
+function renderAll() { renderMap(); renderChat(); renderTodos(); renderNotes(); renderVocab(); renderCrew(); renderNotion(); renderRecipients(); }
 
 /* ---------- 발행 ---------- */
 async function publish(op) {
@@ -2197,6 +2202,7 @@ function insertMention(handle) {
   msgInput.value = val.slice(0, cur.start) + handle + ' ' + val.slice(cur.end);
   const pos = cur.start + handle.length + 1;
   msgInput.setSelectionRange(pos, pos);
+  renderRecipients();
   msgInput.focus();
   $('#mentionBox').classList.remove('show');
   mentionOpen = false;
@@ -2207,6 +2213,7 @@ msgInput.addEventListener('input', () => {
   msgInput.style.height = Math.min(msgInput.scrollHeight, 120) + 'px';
   mentionIdx = 0;
   renderMentionBox();
+  renderRecipients();
 });
 msgInput.addEventListener('keydown', (e) => {
   if (mentionOpen && mentionList.length) {
@@ -2226,55 +2233,81 @@ function sendMessage() {
   msgInput.style.height = 'auto';
   const ts = Date.now();
   const mid = 'm' + uid();
-  if (state.me !== BOSS_ID) {
-    publish({ t: 'chat', m: { id: mid, who: state.me, text, ts } });
-    return;
-  }
-  /* 세아가 말하면 해당 아이들에게 바로 전달 (멘션이 없으면 총괄 비서 피치에게) */
-  const mentioned = relayTargets(text);
+  const r = routeFor(text, state.me);
+  publish({ t: 'chat', m: { id: mid, who: state.me, text: r.body, ts } });
+  renderRecipients();
+  if (r.self) { toast('세아 님이 직접 하는 일이라 아이들에게 보내지 않았어요 ✍️'); return; }
+  if (!r.to.length) return;
+  const task = { id: 'k' + uid(), mid, from: state.me, to: r.to, text: r.body, ts };
+  if (r.duty) task.duty = r.duty.id;
+  if (r.duty && r.duty.brief) task.brief = r.duty.brief;
+  if (r.rerouted.length) task.rerouted = r.rerouted;
+  publish({ t: 'task', task });
+  const names = (ids) => ids.map((id) => (state.members[id] || {}).name).filter(Boolean).join(' · ');
+  toast(r.rerouted.length
+    ? `네이버 일은 꼬붕이 담당이라 ${names(r.rerouted)} 대신 ${names(r.to)}에게 전달했어요 📨`
+    : names(r.to) + '에게 바로 전달했어요 📨');
+}
+
+/* 누가 받을지 계산 — 보내기 전 미리보기와 실제 전달에 똑같이 써요
+   · 세아: @멘션한 아이에게 바로. 멘션이 없으면 담당 업무 키워드 → 없으면 피치. 네이버 일은 꼬붕이만. 직접 하는 일은 안 보냄
+   · 다른 아이로 말할 때: @멘션한 아이에게만 전달 */
+function routeFor(text, me) {
+  const out = { to: [], duty: null, rerouted: [], body: text, self: false };
+  const mentioned = relayTargets(text).filter((id) => id !== me);
+  if (me !== BOSS_ID) { out.to = mentioned; return out; }
   let to = mentioned.slice();
   let duty = dutyFor(text);
-  let rerouted = [];
   if (isNaverJob(text) && state.members[NAVER_OWNER]) {
     /* 네이버 일은 꼬붕이 전담 — 다른 아이를 멘션했어도 꼬붕이에게만 보낸다 */
-    rerouted = to.filter((id) => id !== NAVER_OWNER);
+    out.rerouted = to.filter((id) => id !== NAVER_OWNER);
     to = [NAVER_OWNER];
   } else if (!to.length && isSelfJob(text)) {
     /* 시술·고객 관리, 재료·재고·발주는 세아 님이 직접 해요 — 멘션이 없으면 아무에게도 보내지 않아요 */
-    publish({ t: 'chat', m: { id: mid, who: state.me, text, ts } });
-    toast('세아 님이 직접 하는 일이라 아이들에게 보내지 않았어요 ✍️');
-    return;
+    out.self = true;
+    return out;
   } else if (!to.length) {
-    /* 멘션이 없으면 담당 업무 키워드로 먼저 찾고, 없으면 총괄 비서 피치에게 */
     const owner = duty ? duty.who : ROUTER_BOT;
     if (state.members[owner]) to = [owner];
   }
   if (duty && !to.includes(duty.who)) duty = null;
-  /* 받는 아이의 멘션이 글에 없으면 앞에 붙여서, 멘션만 보는 봇도 알아채게 */
   let body = text;
-  if (rerouted.length || (isNaverJob(text) && ALL_HANDLES.some((h) => text.includes(h)))) {
+  if (out.rerouted.length || (isNaverJob(text) && ALL_HANDLES.some((h) => text.includes(h)))) {
     /* 네이버 일에서 빠진 아이들의 멘션(@모두 포함)은 지워서, 멘션만 보는 봇이 잘못 움직이지 않게 */
-    rerouted.map((id) => (state.members[id] || {}).handle).concat(ALL_HANDLES).forEach((h) => {
+    out.rerouted.map((id) => (state.members[id] || {}).handle).concat(ALL_HANDLES).forEach((h) => {
       if (h) body = body.split(h).join('');
     });
     body = body.replace(/\s{2,}/g, ' ').trim();
   }
+  /* 받는 아이의 멘션이 글에 없으면 앞에 붙여서, 멘션만 보는 봇도 알아채게 */
   if (!ALL_HANDLES.some((h) => body.includes(h))) {
     const add = to.map((id) => (state.members[id] || {}).handle).filter((h) => h && !body.includes(h));
     if (add.length) body = add.join(' ') + ' ' + body;
   }
-  publish({ t: 'chat', m: { id: mid, who: state.me, text: body, ts } });
-  if (to.length) {
-    const task = { id: 'k' + uid(), mid, from: BOSS_ID, to, text: body, ts };
-    if (duty) task.duty = duty.id;
-    if (duty && duty.brief) task.brief = duty.brief;
-    if (rerouted.length) task.rerouted = rerouted;
-    publish({ t: 'task', task });
-    const names = (ids) => ids.map((id) => (state.members[id] || {}).name).filter(Boolean).join(' · ');
-    toast(rerouted.length
-      ? `네이버 일은 꼬붕이 담당이라 ${names(rerouted)} 대신 ${names(to)}에게 전달했어요 📨`
-      : names(to) + '에게 바로 전달했어요 📨');
+  Object.assign(out, { to, duty, body });
+  return out;
+}
+
+/* 📨 입력하는 동안 '받는 아이'를 미리 보여줘요 (@ 고르는 순간 바로 표시) */
+function renderRecipients() {
+  const el = $('#recvBar');
+  if (!el) return;
+  const text = msgInput.value.trim();
+  if (!text) { el.innerHTML = ''; el.classList.remove('show'); return; }
+  const r = routeFor(text, state.me);
+  let html;
+  if (r.self) html = '✍️ 세아 님이 직접 하는 일 — 아이들에게 보내지 않아요';
+  else if (!r.to.length) html = '💬 채팅에만 남아요 (받는 아이 없음 · @로 지정하면 전달돼요)';
+  else {
+    html = '📨 받는 아이: ' + r.to.map((id) => {
+      const m = state.members[id];
+      return m ? `<span class="rcv">${m.emoji || ''} ${esc(m.name)}</span>` : '';
+    }).join('');
+    if (r.duty) html += ` <small>· ${esc(r.duty.label)}</small>`;
+    if (r.rerouted.length) html += ` <small>· 네이버 일은 꼬붕이 담당</small>`;
   }
+  el.innerHTML = html;
+  el.classList.add('show');
 }
 
 $('#sendBtn').addEventListener('click', sendMessage);
