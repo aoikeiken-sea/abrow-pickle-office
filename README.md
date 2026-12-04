@@ -120,7 +120,7 @@ const CONFIG = {
   출입 가능: 세아 · 피치 · 똥치 · 부이 · 꼬붕이 5개 계정뿐. 페이지의 '계정 만들기' 버튼은 숨겼고,
   Firebase 콘솔 → Authentication → 설정 → 사용자 작업의 **'생성 사용 설정(가입)'을 껐습니다(2026-12-04).** 외부인은 빈 계정조차 만들 수 없습니다(가입 시도 → `ADMIN_ONLY_OPERATION` 확인). 새 멤버는 콘솔에서 직접 추가합니다.
 - **로그인** — Firebase Authentication 이메일/비밀번호. 허용 계정 5개만 들어올 수 있습니다.
-  `aoikeiken@gmail.com`(세아 · 본인이 화면에서 직접 계정을 만들고 비밀번호를 정함), `peach@abrow-office.app`(피치), `abrow@abrow-office.app`(똥치), `vooy@abrow-office.app`(부이 · UID `X39hM4yEYdgkXlkR7Tcs3cYPX3t2`), `kkobung@abrow-office.app`(꼬붕이 · UID `sdAyeNhaV8WLKJwpZ3Jos1XO3el2`, 2026-12-04 추가).
+  `aoikeiken@gmail.com`(세아 · 본인이 화면에서 직접 계정을 만들고 비밀번호를 정함), `peach@abrow-office.app`(피치), `abrow@abrow-office.app`(똥치), `vooy@abrow-office.app`(부이 · UID `X39hM4yEYdgkXlkR7Tcs3cYPX3t2`), `kkobung@abrow-office.app`(꼬붕이 · UID `sdAyeNhaV8WLKJwpZ3Jos1XO3el2`, 2026-12-04 추가), `aside@abrow-office.app`(어사이드 · 블로그 · UID `NJaAgeVirlOJ6fMzdUQRogPANcB3`, 2026-12-04 추가).
   서비스 계정 비밀번호는 저장소에 넣지 않습니다(피치 쪽은 실행 환경 `state/auth.json`).
 - **DB 규칙** — 루트는 닫혀 있고 `ops`만 위 5개 계정(UID 또는 이메일)에 열립니다. 원본은 Firebase 콘솔에 게시된 규칙이며 사본이 `database.rules.json`입니다.
   멤버를 추가하려면: ① Firebase 콘솔 Authentication에서 계정 추가 → ② 위 규칙의 UID 목록에 추가 → ③ 콘솔 규칙 게시.
