@@ -1519,6 +1519,13 @@ function runRoutines() {
 setInterval(runRoutines, 60 * 1000);
 
 /* 아이들 소개 (업무 분장표 맨 위 한 줄) — 담당 업무는 위 DUTIES 에서 자동으로 모여요 */
+/* ✍️ 세아 님이 직접 하는 일 — 멘션 없이 말하면 아이들 누구에게도 보내지 않아요 */
+const SELF_JOB_KEYWORDS = ['시술', '리터치', '사후관리', '사후 관리', '고객 관리', '고객관리', '문진', '동의서',
+  '재고', '발주', '재료', '색소', '니들', '소모품'];
+function isSelfJob(text) {
+  const t = String(text || '').toLowerCase();
+  return SELF_JOB_KEYWORDS.some((k) => t.includes(k));
+}
 const CREW_INTRO = {
   peach: '피클 · 총괄 비서 — 지시 분배, 가게 일정·돈 관리. 어디에도 안 맞는 일은 피치가 받아요',
   abrow: '피클 · 홍보 비서 — 인스타·SNS 홍보와 "정보" 댓글용 노션 자료, 하루 영단어',
@@ -2127,6 +2134,11 @@ function sendMessage() {
     /* 네이버 일은 꼬붕이 전담 — 다른 아이를 멘션했어도 꼬붕이에게만 보낸다 */
     rerouted = to.filter((id) => id !== NAVER_OWNER);
     to = [NAVER_OWNER];
+  } else if (!to.length && isSelfJob(text)) {
+    /* 시술·고객 관리, 재료·재고·발주는 세아 님이 직접 해요 — 멘션이 없으면 아무에게도 보내지 않아요 */
+    publish({ t: 'chat', m: { id: mid, who: state.me, text, ts } });
+    toast('세아 님이 직접 하는 일이라 아이들에게 보내지 않았어요 ✍️');
+    return;
   } else if (!to.length) {
     /* 멘션이 없으면 담당 업무 키워드로 먼저 찾고, 없으면 총괄 비서 피치에게 */
     const owner = duty ? duty.who : ROUTER_BOT;
