@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>🛝 피치와 아이들</title>
-<meta name="description" content="에이브로우 뷰티 스튜디오의 피클 카페 라운지 비서실 — 피치와 아이들 놀이터 맵, 실시간 대화, 공동 할 일 보드" />
+<meta name="description" content="에이브로우 뷰티 스튜디오의 피클 카페 라운지 비서실 — 피치와 아이들 사무실 맵, 실시간 대화, 공동 할 일 보드" />
 <meta property="og:title" content="🛝 피치와 아이들" />
 <meta property="og:description" content="천안 에이브로우 스튜디오의 피클 카페 라운지 비서실" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23F3E8D8'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%E2%98%95%3C/text%3E%3C/svg%3E" />
@@ -253,6 +253,26 @@
   .cc.away .fig{filter:drop-shadow(0 6px 8px rgba(74,53,37,.2)) grayscale(.28) opacity(.82)}
   .cc.away .fig .onp{background:#C3B2A0;box-shadow:none}
 
+  .cc{transition:left 2.6s ease-in-out,top 2.6s ease-in-out}
+  .cc .bub{
+    position:absolute;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%);white-space:nowrap;
+    background:#FFFDF8;border:1px solid #EADCC9;border-radius:10px;padding:2px 7px;
+    font-size:max(9px,1.85cqw);font-weight:700;color:var(--espresso);box-shadow:0 3px 8px rgba(74,53,37,.16);pointer-events:none;
+  }
+  .cc .bub::after{content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#FFFDF8}
+  .cc .bub.work{background:#FFF6E6}
+  .cc .bub.work::after{border-top-color:#FFF6E6}
+  .cc.reporting .bub{background:#EAF7EE;border-color:#BFE3C9;color:#2E6B43}
+  .cc.reporting .bub::after{border-top-color:#EAF7EE}
+  body.anim .cc.reporting .bub{animation:bubPop 1.8s ease-in-out infinite}
+  @keyframes bubPop{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.08)}}
+  body.anim .cc.walking .fig,.cc.walking .fig{animation:clayWalk .42s ease-in-out infinite}
+  .cc.walking.left .fig img{transform:scaleX(-1)}
+  @keyframes clayWalk{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-9%) rotate(4deg)}}
+  .rp-list{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto;margin:8px 0}
+  .rp-item{background:#FFF9F0;border:1px solid #EFE0CA;border-radius:12px;padding:8px 10px}
+  .rp-q{font-size:12px;color:var(--muted);margin-bottom:4px}
+  .rp-a{font-size:13.5px;white-space:pre-wrap;line-height:1.5}
   body.anim .cc .fig{animation:clayBob 3.8s ease-in-out infinite;animation-delay:var(--d,0s)}
   @keyframes clayBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6%)}}
   body.anim .cc .fig .onp{animation:clayDot 2.8s ease-in-out infinite}
@@ -662,19 +682,19 @@
             </div>
             <button class="tog on" id="motionBtn">✨ 움직임 ON</button>
             <span class="spacer"></span>
-            <span class="pill"><span class="dot on"></span><b id="zoneLive">0</b>개 구역 가동</span>
+            <span class="pill"><span class="dot on"></span><b id="zoneLive">0</b>명 작업 중</span>
             <span class="pill">👥 ON <b id="onCount">0</b>명</span>
           </div>
 
           <div class="clay-hero">
-            <span class="kicker">🛝 피치와 아이들 놀이터</span>
-            <h3>세아 님, 피클 <b id="heroCount">4</b>명이 놀이터에 있어요</h3>
-            <p>놀이터 곳곳에서 아이들이 일하고 있어요. 캐릭터나 구역을 눌러 보세요.</p>
+            <span class="kicker">🏢 피치와 아이들 사무실</span>
+            <h3 id="heroTitle">세아 님, 아이들 <b id="heroCount">7</b>명이 사무실에 있어요</h3>
+            <p>일을 받으면 자기 책상에서 일하고, 끝나면 세아 님 책상으로 와서 확인을 받아요. 와 있는 아이를 눌러 확인해 주세요.</p>
           </div>
 
           <div class="clay-view">
             <div class="clay-stage">
-              <img class="map-bg" src="assets/playground-map.png?v=1" alt="피치와 아이들 3D 클레이 놀이터 맵" />
+              <img class="map-bg" src="assets/office-map.png?v=1" alt="피치와 아이들 3D 클레이 사무실 맵 — 각자 컴퓨터 책상" />
               <div class="clay-layer" id="clayLayer"></div>
             </div>
           </div>
@@ -826,10 +846,10 @@ const CONFIG = {
 let officeUnlocked = false;
 
 const ZONES = [
-  { id: 'counter',   name: '미끄럼틀',     emoji: '🛝', hint: '접수·브리핑' },
-  { id: 'treatment', name: '그네',         emoji: '🌿', hint: '집중 업무' },
-  { id: 'lounge',    name: '흔들목마 매트', emoji: '🐴', hint: '휴게·수다' },
-  { id: 'desk',      name: '모래놀이터',   emoji: '🏖️', hint: '회의·일정' }
+  { id: 'counter',   name: '회의 테이블', emoji: '🗂️', hint: '접수·브리핑' },
+  { id: 'treatment', name: '집중 업무석', emoji: '💻', hint: '집중 업무' },
+  { id: 'lounge',    name: '탕비실',     emoji: '☕', hint: '휴게·수다' },
+  { id: 'desk',      name: '내 책상',    emoji: '🖥️', hint: '회의·일정' }
 ];
 /* 클레이 그림 맵 좌표 (% · 그림 기준)
    label = 구역 이름표 위치, slots = 캐릭터 발 위치(여러 명이면 순서대로) */
@@ -842,6 +862,46 @@ const CLAY_POS = {
 const CLAY_ART = { sea: 'clay-sea', peach: 'clay-peach', abrow: 'clay-abrow', vooy: 'clay-vooy', kkobung: 'clay-kkobung' };
 const CLAY_GUEST = 'clay-newbie';   // 초대된 새 피클의 기본 클레이 캐릭터
 
+/* 🏢 움직이는 사무실 (2026-12-05)
+   아이들은 자기 책상(DESK_POS)에서 일하다가, 세아 지시를 끝내면 세아 책상 앞(REPORT_SLOTS)으로 걸어와 확인을 받아요.
+   세아가 '확인했어요'를 누르면(task.ok) 자기 책상으로 돌아가요. 좌표는 그림 기준 % · 캐릭터 발 위치 */
+const DESK_POS = {
+  sea:     [52, 71],   // 가운데 앞 책상 · 대표석
+  peach:   [39, 64],   // 대표석 옆 책상
+  abrow:   [31, 42],   // 왼쪽 벽 책상 (게시판 옆)
+  vooy:    [16, 48],   // 왼쪽 벽 첫 책상
+  kkobung: [65, 39],   // 창가 첫 책상
+  aside:   [80, 47],   // 창가 둘째 책상
+  claude:  [12, 68]    // 원탁 노트북 자리
+};
+const REPORT_SLOTS = [[62, 80], [70, 76], [55, 87], [77, 71], [64, 91], [72, 87]];
+const DESK_GUEST = [[23, 82], [86, 79], [45, 90]];
+const WORK_WINDOW_MS = 12 * 60 * 60 * 1000;   // 최근 12시간 안의 지시만 사무실에 표시
+function isAckText(t) {
+  const v = String(t || '').replace(/@\S+/g, '').trim();
+  return v.length < 90 && /^(확인|접수|알겠|오케이|넵|넹|네네|ok)/i.test(v);
+}
+/* 아이별 지금 상태: work(책상에서 작업 중) · report(세아에게 와서 확인 기다림) */
+function officeStates() {
+  const now = Date.now();
+  const msgs = state.messages.filter(Boolean);
+  const out = {};
+  state.tasks.forEach((k) => {
+    if (!k || (k.from && k.from !== BOSS_ID)) return;
+    if (now - (k.ts || 0) > WORK_WINDOW_MS) return;
+    (k.to || []).forEach((w) => {
+      if (w === BOSS_ID || !state.members[w]) return;
+      if (k.ok && k.ok[w]) return;
+      const reply = msgs.find((m) => m.who === w && (m.ts || 0) >= (k.ts || 0) && !isAckText(m.text)) || null;
+      const done = (k.marks && k.marks[w] === 'done') || !!reply;
+      const cur = out[w] || (out[w] = { st: 'work', tasks: [], done: [] });
+      cur.tasks.push(k);
+      if (done) { cur.st = 'report'; cur.done.push({ k, reply }); }
+    });
+  });
+  return out;
+}
+
 const STATUSES = ['대기 중', '상담 중', '작업 중', '시술 중', '휴게', '외출', '자리 비움'];
 const EMOJIS = ['☕', '🍪', '🥐', '🍰', '🍵', '🌿', '🕯️', '🧸', '🍑', '✨'];
 
@@ -851,7 +911,8 @@ const SEED_MEMBERS = [
   { id: 'abrow', name: '똥치', handle: '@똥치', emoji: '✏️', role: '피클 · 홍보 비서 · SNS·노션 · 하루 영단어', zone: 'treatment', status: '작업 중' },
   { id: 'vooy',  name: '부이', handle: '@부이', emoji: '🫧', role: '일상 AI 에이전트 · 세아 님 생활', zone: 'desk',      status: '대기 중' },
   { id: 'kkobung', name: '꼬붕이', handle: '@꼬붕이', emoji: '🐥', role: 'GPT dot · 네이버 전담 · 메일 정리', zone: 'counter', status: '대기 중' },
-  { id: 'aside', name: '어사이드', handle: '@어사이드', emoji: '🖋️', role: 'Aside 브라우저 에이전트 · 블로그', zone: 'lounge', status: '대기 중' }
+  { id: 'aside', name: '어사이드', handle: '@어사이드', emoji: '🖋️', role: 'Aside 브라우저 에이전트 · 블로그', zone: 'lounge', status: '대기 중' },
+  { id: 'claude', name: '클로드', handle: '@클로드', emoji: '✳️', role: 'Claude · 비서실 관리자 · 사이트·조사·글 다듬기', zone: 'desk', status: '대기 중' }
 ];
 
 const SEED_OPS = [
@@ -1223,6 +1284,13 @@ function applyOp(op) {
       else if (k.marks[op.who] !== 'done') k.marks[op.who] = 'ack';
       break;
     }
+    case 'task.ok': {
+      /* 세아가 결과를 확인 → 그 아이는 자기 책상으로 돌아가요 */
+      const k = state.tasks.find((x) => x.id === op.kid);
+      if (!k || !op.who || op.by !== BOSS_ID) break;
+      (k.ok = k.ok || {})[op.who] = true;
+      break;
+    }
     case 'presence': {
       const m = state.members[op.mid];
       if (m) { if (op.zone) m.zone = op.zone; if (op.status) m.status = op.status; }
@@ -1361,48 +1429,93 @@ function renderClay() {
   const layer = $('#clayLayer');
   if (!layer) return;
   const members = memberList();
-  const html = [];
-
-  // 구역 이름표
-  ZONES.forEach((z) => {
-    const p = CLAY_POS[z.id];
-    if (!p) return;
-    const n = members.filter((m) => m.zone === z.id).length;
-    html.push(`
-      <button class="cz" style="--x:${p.label[0]}%;--y:${p.label[1]}%" data-zone="${z.id}" title="${esc(z.name)} · 내 자리로 이동">
-        <span>${z.emoji} ${esc(z.name)}</span>${n ? `<span class="cnt">${n}</span>` : ''}
-      </button>`);
+  const sts = officeStates();
+  const seen = new Set();
+  let r = 0, g = 0;
+  members.forEach((m, i) => {
+    const st = sts[m.id];
+    const reporting = !!st && st.st === 'report';
+    const pos = reporting
+      ? REPORT_SLOTS[Math.min(r++, REPORT_SLOTS.length - 1)]
+      : (DESK_POS[m.id] || DESK_GUEST[Math.min(g++, DESK_GUEST.length - 1)]);
+    seen.add(m.id);
+    let el = layer.querySelector('.cc[data-mid="' + m.id + '"]');
+    const fresh = !el;
+    if (fresh) {
+      el = document.createElement('button');
+      el.className = 'cc';
+      el.dataset.mid = m.id;
+      el.addEventListener('click', (e) => { e.stopPropagation(); onClayClick(el.dataset.mid); });
+      layer.appendChild(el);
+    }
+    const away = m.status === '자리 비움' || m.status === '외출';
+    const bubble = st ? (reporting ? '✅ 다 했어요! 확인해 주세요' : '💻 작업 중') : '';
+    const html = `<span class="fig">${clayArtHtml(m)}<i class="onp ${dotClass(st && !reporting ? '작업 중' : m.status)}"></i></span>
+      <span class="tg">${esc(m.name)}${m.id === state.me ? '<span class="meb">나</span>' : ''}</span>
+      ${bubble ? `<span class="bub ${st.st}">${bubble}</span>` : ''}`;
+    if (el._html !== html) { el.innerHTML = html; el._html = html; }
+    el.classList.toggle('away', away && !st);
+    el.classList.toggle('reporting', reporting);
+    el.title = m.name + ' · ' + (reporting ? '확인 기다리는 중 — 눌러서 확인' : st ? '작업 중' : (m.status || '대기 중'));
+    el.style.setProperty('--d', (0.25 + i * 0.5).toFixed(2) + 's');
+    const ox = parseFloat(el.style.getPropertyValue('--x'));
+    const oy = parseFloat(el.style.getPropertyValue('--y'));
+    if (!fresh && (ox !== pos[0] || oy !== pos[1])) {
+      el.classList.add('walking');
+      el.classList.toggle('left', pos[0] < ox);
+      clearTimeout(el._wt);
+      el._wt = setTimeout(() => el.classList.remove('walking', 'left'), 2700);
+    }
+    el.style.setProperty('--x', pos[0] + '%');
+    el.style.setProperty('--y', pos[1] + '%');
+    el.style.zIndex = String(3 + Math.round(pos[1]));
   });
+  layer.querySelectorAll('.cc').forEach((el) => { if (!seen.has(el.dataset.mid)) el.remove(); });
 
-  // 캐릭터
-  ZONES.forEach((z) => {
-    const p = CLAY_POS[z.id];
-    if (!p) return;
-    members.filter((m) => m.zone === z.id).forEach((m, i) => {
-      const slot = p.slots[Math.min(i, p.slots.length - 1)];
-      const away = m.status === '자리 비움' || m.status === '외출';
-      html.push(`
-        <button class="cc ${away ? 'away' : ''}" style="--x:${slot[0]}%;--y:${slot[1]}%;--d:${(0.25 + i * 0.5).toFixed(2)}s" data-mid="${m.id}" title="${esc(m.name)} · ${esc(m.status || '대기 중')}">
-          <span class="fig">${clayArtHtml(m)}<i class="onp ${dotClass(m.status)}"></i></span>
-          <span class="tg">${esc(m.name)}${m.id === state.me ? '<span class="meb">나</span>' : ''}</span>
-        </button>`);
-    });
-  });
-  layer.innerHTML = html.join('');
-
-  layer.querySelectorAll('.cc').forEach((el) => {
-    el.addEventListener('click', (e) => { e.stopPropagation(); openPresenceModal(el.dataset.mid); });
-  });
-  layer.querySelectorAll('.cz').forEach((el) => {
-    el.addEventListener('click', () => openPresenceModal(state.me, el.dataset.zone));
-  });
-
+  const working = Object.values(sts).filter((x) => x.st === 'work').length;
+  const waiting = Object.values(sts).filter((x) => x.st === 'report').length;
   const on = members.filter((m) => m.status !== '자리 비움' && m.status !== '외출').length;
-  const liveZones = ZONES.filter((z) => members.some((m) => m.zone === z.id)).length;
   const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   setTxt('onCount', on);
-  setTxt('zoneLive', liveZones);
+  setTxt('zoneLive', working);
   setTxt('heroCount', members.length);
+  const hero = document.getElementById('heroTitle');
+  if (hero) hero.innerHTML = waiting
+    ? `세아 님, <b>${waiting}</b>명이 다 했다고 확인을 기다려요 ✅`
+    : `세아 님, 아이들 <b>${members.length}</b>명이 사무실에 있어요`;
+}
+
+function onClayClick(mid) {
+  const st = officeStates()[mid];
+  if (st && st.st === 'report' && state.me === BOSS_ID) return openReportModal(mid);
+  openPresenceModal(mid);
+}
+
+/* 결과 확인 — 세아 책상에 와 있는 아이를 누르면 열려요 */
+function openReportModal(mid) {
+  const m = state.members[mid];
+  const st = officeStates()[mid];
+  if (!m || !st || st.st !== 'report') return;
+  const items = st.done.map(({ k, reply }) => `
+    <div class="rp-item">
+      <div class="rp-q">📨 ${esc(String(k.text || '').slice(0, 140))}</div>
+      <div class="rp-a">${reply ? esc(String(reply.text || '').slice(0, 700)) : '✅ 완료했다고 알려 왔어요'}</div>
+    </div>`).join('');
+  $('#modal').innerHTML = `
+    <h3>${m.emoji} ${esc(m.name)}가 확인받으러 왔어요</h3>
+    <p class="hint">결과를 보고 '확인했어요'를 누르면 자기 책상으로 돌아가요.</p>
+    <div class="rp-list">${items}</div>
+    <div class="actions">
+      <button class="cancel" id="mCancel">닫기</button>
+      <button class="ok" id="mOk">확인했어요 👍</button>
+    </div>`;
+  $('#modalBg').classList.add('show');
+  $('#mCancel').onclick = closeModal;
+  $('#mOk').onclick = () => {
+    st.done.forEach(({ k }) => publish({ t: 'task.ok', kid: k.id, who: mid, by: BOSS_ID }));
+    closeModal();
+    toast(`${m.name}가 자기 자리로 돌아가요 🖥️`);
+  };
 }
 
 /* ---------- 렌더: 채팅 ---------- */
@@ -1512,6 +1625,11 @@ const DUTIES = [
     keywords: ['블로그', '포스팅', 'blog']
   },
   {
+    /* 2026-12-05: 클로드 — 비서실 사이트 관리와 조사·글 다듬기 */
+    id: 'office-site', who: 'claude', label: '비서실 사이트 고치기·기능 추가',
+    keywords: ['비서실 수정', '사이트 수정', '기능 추가', '화면 고쳐']
+  },
+  {
     /* 2026-12-04: 네이버가 피클(피치·똥치) 접근을 막아서 네이버 일은 전부 꼬붕이 몫 */
     id: 'naver', who: 'kkobung', label: '네이버 관련 모든 일 (예약·리뷰 답글·톡톡) — 블로그는 어사이드',
     keywords: ['네이버', 'naver', '스마트플레이스', '스마트 플레이스', '플레이스', '톡톡', '블로그', '지식인', 'n예약', 'n페이']
@@ -1592,7 +1710,8 @@ const CREW_INTRO = {
   abrow: '피클 · 홍보 비서 — 인스타·SNS 홍보와 "정보" 댓글용 노션 자료, 하루 영단어',
   vooy: '일상 AI 에이전트 — 가게 밖 세아 님 생활 전부',
   kkobung: 'GPT dot · 네이버 전담 — 피클이 못 들어가는 네이버 일 전부와 메일 정리',
-  aside: 'Aside 브라우저 에이전트 — 이 PC의 Aside 브라우저로 블로그 글을 써요'
+  aside: 'Aside 브라우저 에이전트 — 이 PC의 Aside 브라우저로 블로그 글을 써요',
+  claude: 'Claude — 비서실 관리자. 사이트 고치기, 조사·정리, 글 다듬기'
 };
 function dutyFor(text) {
   const t = String(text || '').toLowerCase();
@@ -2727,7 +2846,7 @@ function paintAuthMode() {
 }
 
 /* 계정 이메일 → 기본 발신자 (피치·똥치·부이·꼬붕이 계정으로 들어오면 그 이름으로 말해요) */
-const ACCOUNT_SENDER = { peach: 'peach', abrow: 'abrow', vooy: 'vooy', kkobung: 'kkobung', aside: 'aside' };
+const ACCOUNT_SENDER = { peach: 'peach', abrow: 'abrow', vooy: 'vooy', kkobung: 'kkobung', aside: 'aside', claude: 'claude' };
 function syncSenderToAccount(email) {
   const id = ACCOUNT_SENDER[String(email || '').split('@')[0].toLowerCase()];
   if (!id) return;
