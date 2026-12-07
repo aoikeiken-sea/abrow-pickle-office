@@ -1293,7 +1293,7 @@ function applyOp(op) {
     }
     case 'presence': {
       const m = state.members[op.mid];
-      if (m) { if (op.zone) m.zone = op.zone; if (op.status) m.status = op.status; }
+      if (m) { if (op.zone) m.zone = op.zone; if (op.status) { m.status = op.status; m.statusTs = Number(op.ts) || Date.now(); } }
       break;
     }
     case 'member.add':
@@ -1364,7 +1364,15 @@ function migrateMembers() {
 }
 
 /* ---------- 렌더: 멤버 ---------- */
-function memberList() { return state.order.map((id) => state.members[id]).filter(Boolean); }
+/* 상태(작업 중·외출 등)는 바꾼 지 12시간이 지나면 저절로 '대기 중'으로 돌아가요 */
+const STATUS_TTL_MS = 12 * 60 * 60 * 1000;
+function memberList() {
+  const now = Date.now();
+  return state.order.map((id) => state.members[id]).filter(Boolean).map((m) => {
+    if (m.statusTs && m.status && m.status !== '대기 중' && now - m.statusTs > STATUS_TTL_MS) { m.status = '대기 중'; delete m.statusTs; }
+    return m;
+  });
+}
 function memberByHandle(h) { return memberList().find((m) => m.handle === h); }
 
 function avatarOf(m) {
