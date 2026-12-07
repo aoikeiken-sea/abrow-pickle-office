@@ -1175,6 +1175,11 @@ function setConnected(v) {
 
 /* ---------- 상태 적용 ---------- */
 function applyOp(op) {
+  /* 저장된 화면에서 불러온 상태도 언제 바꿨는지 알 수 있게, 이미 적용한 상태 변경에서 시각만 다시 챙겨요 */
+  if (op && op.t === 'presence' && op.status && state.members[op.mid] && state.members[op.mid].status === op.status) {
+    const m = state.members[op.mid];
+    m.statusTs = Math.max(m.statusTs || 0, Number(op.ts) || 0) || m.statusTs;
+  }
   if (!op || !op.id || !op.t || state.applied.has(op.id)) return false;
   state.applied.add(op.id);
   switch (op.t) {
