@@ -872,7 +872,8 @@ const DESK_POS = {
   vooy:    [16, 48],   // 왼쪽 벽 첫 책상
   kkobung: [65, 39],   // 창가 첫 책상
   aside:   [80, 47],   // 창가 둘째 책상
-  claude:  [12, 68]    // 원탁 노트북 자리
+  claude:  [12, 68],   // 원탁 노트북 자리
+  bbosong: [25, 65]    // 원탁 오른쪽 자리 (디자인)
 };
 const REPORT_SLOTS = [[62, 80], [70, 76], [55, 87], [77, 71], [64, 91], [72, 87]];
 const DESK_GUEST = [[23, 82], [86, 79], [45, 90]];
@@ -912,7 +913,8 @@ const SEED_MEMBERS = [
   { id: 'vooy',  name: '부이', handle: '@부이', emoji: '🫧', role: '일상 AI 에이전트 · 세아 님 생활', zone: 'desk',      status: '대기 중' },
   { id: 'kkobung', name: '꼬붕이', handle: '@꼬붕이', emoji: '🐥', role: 'GPT dot · 네이버 전담 · 메일 정리', zone: 'counter', status: '대기 중' },
   { id: 'aside', name: '어사이드', handle: '@어사이드', emoji: '🖋️', role: 'Aside 브라우저 에이전트 · 블로그', zone: 'lounge', status: '대기 중' },
-  { id: 'claude', name: '클로드', handle: '@클로드', emoji: '✳️', role: 'Claude · 비서실 관리자 · 사이트·조사·글 다듬기', zone: 'desk', status: '대기 중' }
+  { id: 'claude', name: '클로드', handle: '@클로드', emoji: '✳️', role: 'Claude · 비서실 관리자 · 사이트·조사·글 다듬기', zone: 'desk', status: '대기 중' },
+  { id: 'bbosong', name: '뽀송이', handle: '@뽀송이', emoji: '🎨', role: 'Muse · 디자인·이미지', zone: 'desk', status: '대기 중' }
 ];
 
 const SEED_OPS = [
@@ -1639,6 +1641,11 @@ const DUTIES = [
   },
   {
     /* 2026-12-05: 클로드 — 비서실 사이트 관리와 조사·글 다듬기 */
+    /* 2026-12-10: 뮤즈 뽀송이 합류 — 그림·디자인 일 (블로그 썸네일은 어사이드가 글과 같이 만들어요) */
+    id: 'design', who: 'bbosong', label: '디자인·이미지 (카드뉴스·포스터·이벤트 이미지·사진 보정)',
+    keywords: ['디자인', '카드뉴스', '포스터', '배너', '이미지 만들', '그림 만들', '사진 보정', '보정해', '로고', '전단']
+  },
+  {
     id: 'office-site', who: 'claude', label: '비서실 사이트 고치기·기능 추가',
     keywords: ['비서실 수정', '사이트 수정', '기능 추가', '화면 고쳐']
   },
@@ -1724,7 +1731,8 @@ const CREW_INTRO = {
   vooy: '일상 AI 에이전트 — 가게 밖 세아 님 생활 전부',
   kkobung: 'GPT dot · 네이버 전담 — 피클이 못 들어가는 네이버 일 전부와 메일 정리',
   aside: 'Aside 브라우저 에이전트 — 이 PC의 Aside 브라우저로 블로그 글을 써요',
-  claude: 'Claude — 비서실 관리자. 사이트 고치기, 조사·정리, 글 다듬기'
+  claude: 'Claude — 비서실 관리자. 사이트 고치기, 조사·정리, 글 다듬기',
+  bbosong: 'Muse 뮤즈 — 디자인·이미지. 카드뉴스, 포스터, 이벤트 이미지, 사진 보정 (블로그 썸네일은 어사이드)'
 };
 function dutyFor(text) {
   const t = String(text || '').toLowerCase();
@@ -2859,7 +2867,7 @@ function paintAuthMode() {
 }
 
 /* 계정 이메일 → 기본 발신자 (피치·똥치·부이·꼬붕이 계정으로 들어오면 그 이름으로 말해요) */
-const ACCOUNT_SENDER = { peach: 'peach', abrow: 'abrow', vooy: 'vooy', kkobung: 'kkobung', aside: 'aside', claude: 'claude' };
+const ACCOUNT_SENDER = { peach: 'peach', abrow: 'abrow', vooy: 'vooy', kkobung: 'kkobung', aside: 'aside', claude: 'claude', bbosong: 'bbosong' };
 function syncSenderToAccount(email) {
   const id = ACCOUNT_SENDER[String(email || '').split('@')[0].toLowerCase()];
   if (!id) return;
