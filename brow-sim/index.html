@@ -62,6 +62,7 @@ aside{width:360px;border-left:1px solid var(--line);background:var(--panel);disp
 .shape{position:relative;border:1px solid var(--line);background:#efe6dc;border-radius:12px;padding:4px 4px 6px;text-align:center;color:#3a2e27;font-size:12px}
 .shape canvas,.shape img{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:contain}
 .shape.on{outline:3px solid var(--accent);outline-offset:1px}
+.shape small{display:block;font-size:10.5px;color:#8a7466;margin-top:1px}
 .shape .x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:0;background:var(--danger);color:#fff;font-size:13px;line-height:22px;padding:0}
 .shape.add{background:transparent;color:var(--mute);display:flex;align-items:center;justify-content:center;min-height:72px;border-style:dashed}
 .slider{margin:10px 0 4px}
@@ -140,6 +141,8 @@ input[type=range]{width:100%;height:32px;accent-color:var(--accent)}
       <div class="pane on" id="pane-design">
         <div class="label">표현 방식</div>
         <div class="seg grid3" id="textureSeg"></div>
+        <div class="label">얼굴형 추천</div>
+        <div class="shapes" id="shapesF"></div>
         <div class="label">여성 디자인</div>
         <div class="shapes" id="shapesW"></div>
         <div class="label">남성 디자인</div>
@@ -193,7 +196,14 @@ input[type=range]{width:100%;height:32px;accent-color:var(--accent)}
 /* ---------- constants ---------- */
 const MAX_SIDE = 1600;
 const SHAPES = [
-  {id:'semi',    name:'세미아치',   p:.64,a:.085,th:.155,tt:.032,drop:.55},
+  // 얼굴형 추천 (lin = 앞머리에서 산까지 곧게 올라감)
+  {id:'f_std',   name:'표준 눈썹',  face:'계란형 얼굴', p:.64,a:.09, th:.165,tt:.034,drop:.6},
+  {id:'f_str',   name:'일자 눈썹',  face:'긴 얼굴',     p:.72,a:.02, th:.165,tt:.04, drop:1.8},
+  {id:'f_euro',  name:'유럽식 아치',face:'둥근 얼굴',   p:.68,a:.15, th:.14, tt:.028,drop:.85,lin:1},
+  {id:'f_moon',  name:'초승달 눈썹',face:'각진 얼굴',   p:.50,a:.11, th:.135,tt:.025,drop:1.1},
+  {id:'f_up',    name:'올라간 눈썹',face:'갸름한 얼굴', p:.80,a:.10, th:.15, tt:.03, drop:.2, lin:1},
+  {id:'f_peak',  name:'살짝 각 눈썹',face:'마름모 얼굴',p:.72,a:.07, th:.155,tt:.032,drop:.9, sharp:1},
+  {id:'semi',   name:'세미아치',   p:.64,a:.085,th:.155,tt:.032,drop:.55},
   {id:'natural', name:'내추럴',     p:.60,a:.065,th:.15, tt:.032,drop:.6},
   {id:'softarch',name:'여리 아치',  p:.62,a:.07, th:.13, tt:.027,drop:.6},
   {id:'arch',    name:'아치',       p:.62,a:.13, th:.15, tt:.03, drop:.65},
@@ -236,7 +246,7 @@ const LM = { // MediaPipe face-mesh points. a = brow on the image's left, b = on
 };
 const sideDefaults = () => ({out:0, dy:0, rot:0, len:1, thick:1, arch:1});
 const defaultState = () => ({
-  shape:'semi', texture:'combo', color:COLORS[2].c, opacity:.72, erase:0,
+  shape:'f_std', texture:'combo', color:COLORS[2].c, opacity:.72, erase:0,
   sides:{a:sideDefaults(), b:sideDefaults()},
   adjust:{bright:0, contrast:0, sat:0},
 });
@@ -305,7 +315,7 @@ function shapeById(id) { return SHAPES.find((s) => s.id === id); }
 function geom(sh, sd) {
   const a = sh.a * sd.arch, p = sh.p;
   const bump = (t) => {
-    if (t <= p) { const u = t / p; return sh.sharp ? 1 - (1 - u) * (1 - u) : Math.sin(u * Math.PI / 2); }
+    if (t <= p) { const u = t / p; return sh.lin ? u * (1.15 - .15 * u) : sh.sharp ? 1 - (1 - u) * (1 - u) : Math.sin(u * Math.PI / 2); }
     const s = (t - p) / (1 - p); return 1 - (1 + sh.drop) * Math.pow(s, sh.sharp ? 1.15 : 1.6);
   };
   const th = (t) => {
@@ -834,11 +844,13 @@ function renderShapes() {
     for (const sh of list) {
       const b = document.createElement('button'); b.className = 'shape' + (S.shape === sh.id ? ' on' : '');
       b.appendChild(thumbFor(sh.id)); b.append(sh.name);
+      if (sh.face) { const f = document.createElement('small'); f.textContent = sh.face; b.appendChild(f); }
       b.onclick = () => selectShape(sh.id);
       box.appendChild(b);
     }
   };
-  mk($('shapesW'), SHAPES.filter((s) => !s.men));
+  mk($('shapesF'), SHAPES.filter((s) => s.face));
+  mk($('shapesW'), SHAPES.filter((s) => !s.men && !s.face));
   mk($('shapesM'), SHAPES.filter((s) => s.men));
   const cb = $('shapesC'); cb.innerHTML = '';
   customs.forEach((cu, i) => {
