@@ -395,13 +395,43 @@
   .note .del{position:absolute;top:6px;right:8px}
   .empty{color:var(--muted);font-size:12px;padding:10px 2px}
 
-  /* 아이들 업무 분장표 */
-  .crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:9px}
-  .crew-row{background:#FFFDF8;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
-  .crew-top{display:flex;align-items:center;gap:8px}
-  .crew-top b{font-size:14px;color:var(--espresso)}
-  .crew-top small{font-size:11px;color:var(--muted)}
-  .crew-intro{font-size:11.5px;color:var(--muted);margin:5px 0 7px;line-height:1.45}
+  /* 비서실 조직도 */
+  .org{display:flex;flex-direction:column;align-items:center;--wire:#D9BC97}
+  .org-line{width:2px;height:16px;background:var(--wire);flex:none}
+  .org .face{flex:none;width:48px;height:48px;border-radius:50%;background:#F6EBDA;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
+  .org .face img{width:100%;height:100%;object-fit:contain;padding:3px}
+  .org-txt{flex:1;min-width:0;display:block;word-break:keep-all}
+  .org-name{display:block;font-size:12.5px;color:var(--muted);line-height:1.3}
+  .org-job{display:block;font-family:'Jua',sans-serif;font-size:17px;color:var(--espresso);line-height:1.3}
+  .org-sub{display:block;font-size:12px;color:#7A6856;line-height:1.4}
+  .org-boss,.org-lead{width:100%;max-width:340px;border-radius:18px;border:1.5px solid var(--latte-soft);background:#FFFDF8}
+  .org-boss{display:flex;align-items:center;gap:11px;padding:10px 14px;background:var(--espresso);border-color:var(--espresso)}
+  .org-boss .org-name{color:#E3C9A8}
+  .org-boss .org-job{color:#FFF8EE}
+  .org-boss .org-sub{color:#EADCC9}
+  .org-lead{background:#FBEBD3;border-color:var(--latte)}
+  .org-teams{position:relative;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:16px}
+  .org-teams::before{content:'';position:absolute;top:0;left:calc(25% - 3px);right:calc(25% - 3px);height:2px;background:var(--wire)}
+  .org-team{position:relative;min-width:0;border:1.5px solid var(--line);border-radius:18px;background:#FFFDF8;padding:0 4px 4px}
+  .org-team::before{content:'';position:absolute;top:-17px;left:50%;width:2px;height:16px;margin-left:-1px;background:var(--wire)}
+  .org-team h3{font-family:'Jua',sans-serif;font-weight:400;font-size:14px;color:var(--coffee);text-align:center;margin:0;padding:9px 6px 7px}
+  .org-team.extra{grid-column:1/-1}
+  .org-team.extra::before{display:none}
+  .org-p{border-top:1px solid var(--line)}
+  .org-lead .org-p{border-top:0}
+  .org-lead .org-p summary{padding:10px 14px;gap:11px}
+  .org-p summary{display:flex;align-items:center;gap:10px;padding:9px;cursor:pointer;list-style:none;border-radius:14px}
+  .org-p summary::-webkit-details-marker{display:none}
+  .org-p summary::after{content:'';flex:none;width:7px;height:7px;border:solid var(--latte);border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px 0;transition:transform .15s}
+  .org-p[open] summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+  .org-p summary:focus-visible{outline:2px solid var(--coffee);outline-offset:-2px}
+  .org-more{padding:0 11px 12px}
+  .org-more .crew-intro{font-size:12px;color:#7A6856;line-height:1.45;margin:2px 0 7px}
+  .org .org-all{width:100%;margin-top:12px;text-align:center;word-break:keep-all}
+  @media (max-width:560px){
+    .org-teams{grid-template-columns:1fr;gap:16px}
+    .org-teams::before{display:none}
+  }
   .crew-duty{font-size:12.5px;color:var(--ink);margin-top:5px;display:flex;gap:6px}
   .crew-duty::before{content:'•';color:var(--latte)}
   .crew-kw{display:block;font-size:10.5px;color:#B7A28C;margin-left:12px;overflow-wrap:anywhere}
@@ -711,14 +741,14 @@
         </div>
       </section>
 
-      <!-- CREW : 아이들 업무 분장표 -->
+      <!-- CREW : 비서실 조직도 -->
       <section class="card" data-view="board" id="crewCard">
         <div class="card-head">
-          <h2>🗂️ 아이들 업무 분장</h2>
-          <span class="sub">세아 님이 멘션 없이 말해도 키워드로 담당에게 가요</span>
+          <h2>🗂️ 비서실 조직도</h2>
+          <span class="sub">이름을 누르면 자세한 업무가 나와요</span>
         </div>
         <div class="card-body">
-          <div class="crew" id="crewList"></div>
+          <div class="org" id="crewList"></div>
         </div>
       </section>
 
@@ -2261,20 +2291,62 @@ $('#notionAdd').addEventListener('click', () => {
   publish({ t: 'notion.add', item: { id: 'nt' + uid(), title, url, by: state.me, ts: Date.now() } });
 });
 
-function renderCrew() {
-  const box = $('#crewList');
-  if (!box) return;
-  box.innerHTML = botMembers().map((m) => {
-    const duties = DUTIES.filter((d) => d.who === m.id);
-    return `
-      <div class="crew-row">
-        <div class="crew-top">${avatarOf(m)}<b>${esc(m.name)}</b><small>${esc(m.handle)}</small></div>
+/* 조직도에 크게 보이는 한마디. 자세한 업무는 DUTIES·ROUTINES 에서 자동으로 모여요 */
+const ORG_JOB = {
+  sea: ['대표', '시술 · 고객 관리 · 재료 발주'],
+  peach: ['총괄 비서', '일 나눠주기 · 일정 · 매출'],
+  abrow: ['홍보 · SNS', '인스타 · 노션 자료 · 영단어'],
+  aside: ['블로그', '글쓰기 · 발행'],
+  bbosong: ['디자인', '카드뉴스 · 포스터 · 사진 보정'],
+  kkobung: ['네이버 · 메일', '예약 · 리뷰 · 톡톡 · 메일 정리'],
+  vooy: ['세아 님 일상', '약속 · 장보기 · 건강 · 여행'],
+  claude: ['비서실 관리', '사이트 · 조사 · 글 다듬기']
+};
+const ORG_TEAMS = [
+  { name: '📣 홍보 · 콘텐츠', ids: ['abrow', 'aside', 'bbosong'] },
+  { name: '🧺 운영 · 생활', ids: ['kkobung', 'vooy', 'claude'] }
+];
+const orgOpen = new Set();   // 새 소식으로 화면을 다시 그려도 펼친 칸은 그대로
+function orgFace(m) {
+  return `<span class="face"><img src="assets/${CLAY_ART[m.id] || CLAY_GUEST}.png" alt="" loading="lazy" /></span>`;
+}
+function orgText(m) {
+  const [job, sub] = ORG_JOB[m.id] || [m.role || '합류 대기', ''];
+  return `<span class="org-txt"><span class="org-name">${esc(m.name)}</span><span class="org-job">${esc(job)}</span>${sub ? `<span class="org-sub">${esc(sub)}</span>` : ''}</span>`;
+}
+function orgPerson(m) {
+  const duties = DUTIES.filter((d) => d.who === m.id);
+  const routines = ROUTINES.filter((r) => !r.to && r.who === m.id);
+  return `
+    <details class="org-p" data-mid="${esc(m.id)}" ${orgOpen.has(m.id) ? 'open' : ''}>
+      <summary>${orgFace(m)}${orgText(m)}</summary>
+      <div class="org-more">
         <div class="crew-intro">${esc(CREW_INTRO[m.id] || m.role || '')}</div>
         ${duties.map((d) => `<div class="crew-duty"><span>${esc(d.label)}<span class="crew-kw">${esc(d.keywords.slice(0, 6).join(' · '))}</span></span></div>`).join('')
           || '<div class="crew-duty"><span>멘션해서 일을 맡겨 주세요</span></div>'}
-        ${ROUTINES.filter((r) => (r.to || [r.who]).includes(m.id)).map((r) => `<div class="crew-routine">⏰ ${esc(r.label)}</div>`).join('')}
-      </div>`;
-  }).join('');
+        ${routines.map((r) => `<div class="crew-routine">⏰ ${esc(r.label)}</div>`).join('')}
+      </div>
+    </details>`;
+}
+function renderCrew() {
+  const box = $('#crewList');
+  if (!box) return;
+  const boss = state.members[BOSS_ID];
+  const lead = state.members[ROUTER_BOT];
+  const placed = ORG_TEAMS.flatMap((t) => t.ids).concat(ROUTER_BOT);
+  const team = (name, list, cls) => list.length
+    ? `<div class="org-team ${cls || ''}"><h3>${esc(name)}</h3>${list.map(orgPerson).join('')}</div>` : '';
+  box.innerHTML = `
+    ${boss ? `<div class="org-boss">${orgFace(boss)}${orgText(boss)}</div><div class="org-line"></div>` : ''}
+    ${lead ? `<div class="org-lead">${orgPerson(lead)}</div><div class="org-line"></div>` : ''}
+    <div class="org-teams">
+      ${ORG_TEAMS.map((t) => team(t.name, t.ids.map((id) => state.members[id]).filter(Boolean))).join('')}
+      ${team('🌱 새 식구', botMembers().filter((m) => !placed.includes(m.id)), 'extra')}
+    </div>
+    ${ROUTINES.filter((r) => r.to).map((r) => `<div class="crew-routine org-all">⏰ ${esc(r.label)}</div>`).join('')}`;
+  box.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', () => {
+    if (d.open) orgOpen.add(d.dataset.mid); else orgOpen.delete(d.dataset.mid);
+  }));
 }
 
 function renderAll() { renderMap(); renderChat(); renderTodos(); renderNotes(); renderVocab(); renderCrew(); renderNotion(); renderRecipients(); }
